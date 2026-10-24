@@ -15,11 +15,11 @@ public static class NotificationService
         string vmName, int vmid, string oldStatus, string newStatus)
     {
         if (!_enabled) return;
-        // Desktop toast notifications are intentionally disabled in the WPF build.
+        // Desktop toast notifications are intentionally disabled in this build.
     }
 
     public static void ClearHistory()
     {
-        // No notification history is kept by the WPF build.
+        // No notification history is kept by this build.
     }
 }

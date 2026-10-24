@@ -25,6 +25,12 @@ public record MachineData
     public string ServerName { get; init; } = string.Empty;
 
     // Computed
+    public string IdentityText => $"{ServerName} · VMID {Vmid}";
+    public string LocationText => $"{(IsLxc ? "LXC" : "VM")} · {NodeName}";
+    public string CpuText => $"CPU {CpuPercent:F1}%";
+    public string MemoryText => $"RAM {MemPercent:F1}%";
+    public string UptimeText => $"Up {UptimeFormatted}";
+    public string LockText => IsLocked ? $"Locked: {Lock}" : string.Empty;
     public bool   IsRunning    => Status == "running";
     public bool   IsLxc        => Type   == "lxc";
     public bool   IsLocked     => !string.IsNullOrEmpty(Lock);

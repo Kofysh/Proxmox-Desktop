@@ -8,48 +8,40 @@ on:
   workflow_dispatch:
 
 jobs:
-  build:
-    runs-on: windows-latest
-
+  tests:
+    runs-on: ubuntu-latest
     steps:
-      - name: Checkout
-        uses: actions/checkout@v5
-
-      - name: Setup .NET 10
-        uses: actions/setup-dotnet@v5
+      - uses: actions/checkout@v5
+      - uses: actions/setup-dotnet@v5
         with:
           dotnet-version: '10.0.x'
+      - name: API and view-model regression tests
+        run: dotnet test tests/ProxmoxDesktop.Tests/ProxmoxDesktop.Tests.csproj --configuration Release
 
-      - name: Restore
-        run: dotnet restore "Proxmox Desktop/ProxmoxDesktop.csproj"
-
-      - name: Build
-        shell: pwsh
-        run: |
-          dotnet build "Proxmox Desktop/ProxmoxDesktop.csproj" `
-            --configuration Release `
-            --no-restore `
-            -p:Platform=x64 `
-            -p:WindowsAppSDKSelfContained=true
-
-      - name: Regression tests
-        run: dotnet test "tests/ProxmoxDesktop.Tests/ProxmoxDesktop.Tests.csproj" --configuration Release
-
-      - name: Publish
-        shell: pwsh
-        run: |
-          dotnet publish "Proxmox Desktop/ProxmoxDesktop.csproj" `
-            -c Release `
-            -r win-x64 `
-            --self-contained true `
-            -p:PublishSingleFile=false `
-            -p:PublishReadyToRun=true `
-            -p:WindowsAppSDKSelfContained=true `
-            -o output/ProxmoxDesktop
-
-      - name: Upload build artifact
+  build:
+    needs: tests
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v5
+      - uses: actions/setup-dotnet@v5
+        with:
+          dotnet-version: '10.0.x'
+      - name: Restore native WinUI dependencies
+        run: dotnet restore "Proxmox Desktop/ProxmoxDesktop.csproj" -p:Platform=x64
+      - name: Compile native WinUI XAML and CSharp
+        run: dotnet build "Proxmox Desktop/ProxmoxDesktop.csproj" --configuration Release --no-restore -p:Platform=x64
+      - name: Publish self-contained Windows application
+        run: dotnet publish "Proxmox Desktop/ProxmoxDesktop.csproj" -c Release -r win-x64 --self-contained true -p:Platform=x64 -p:PublishReadyToRun=true -o output/ProxmoxDesktop
+      - name: Native login UI smoke test
+        shell: powershell
+        run: ./scripts/Smoke-WinUI.ps1 -ExecutablePath output/ProxmoxDesktop/ProxmoxDesktop.exe
+      - name: Upload Windows build and validation artifacts
+        if: always()
         uses: actions/upload-artifact@v5
         with:
-          name: ProxmoxDesktop-win-x64
-          path: output/ProxmoxDesktop/
+          name: ProxmoxDesktop-native-winui-win-x64
+          path: |
+            output/ProxmoxDesktop/
+            output/validation/
+          if-no-files-found: warn
           retention-days: 7

@@ -67,7 +67,7 @@ jobs:
 
       - name: Restore
         if: steps.resolve.outputs.proceed == 'true'
-        run: dotnet restore "Proxmox Desktop/ProxmoxDesktop.csproj"
+        run: dotnet restore "Proxmox Desktop/ProxmoxDesktop.csproj" -p:Platform=x64
 
       - name: Regression tests
         if: steps.resolve.outputs.proceed == 'true'
@@ -81,10 +81,16 @@ jobs:
             -c Release `
             -r win-x64 `
             --self-contained true `
+            -p:Platform=x64 `
             -p:PublishSingleFile=false `
             -p:PublishReadyToRun=true `
             -p:WindowsAppSDKSelfContained=true `
             -o output/portable
+
+      - name: Verify native WinUI startup and login controls
+        if: steps.resolve.outputs.proceed == 'true'
+        shell: powershell
+        run: ./scripts/Smoke-WinUI.ps1 -ExecutablePath output/portable/ProxmoxDesktop.exe
 
       - name: Install Inno Setup
         if: steps.resolve.outputs.proceed == 'true'

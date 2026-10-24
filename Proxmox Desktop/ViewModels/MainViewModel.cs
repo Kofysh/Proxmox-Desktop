@@ -4,7 +4,7 @@ using CommunityToolkit.Mvvm.Input;
 using ProxmoxDesktop.Api;
 using ProxmoxDesktop.Api.Models;
 using ProxmoxDesktop.Services;
-using System.Windows.Threading;
+
 
 namespace ProxmoxDesktop.ViewModels;
 
@@ -20,7 +20,7 @@ public partial class MainViewModel : ObservableObject, IDisposable
     /// <summary>One entry per connected Proxmox cluster.</summary>
     public ObservableCollection<ServerConnection> Connections { get; } = [];
     public ActivityLogService Activity { get; }
-    private readonly Dispatcher? _dispatcher;
+    private readonly IUiDispatcher? _dispatcher;
 
     [ObservableProperty] private ObservableCollection<MachineData> machines         = [];
     [ObservableProperty] private ObservableCollection<NodeGroup>   groupedMachines  = [];
@@ -58,7 +58,7 @@ public partial class MainViewModel : ObservableObject, IDisposable
     partial void OnSelectedTagChanged(string? value)  => ApplyFilter();
     partial void OnSelectedConnectionChanged(ServerConnection? value) { SelectedNode = null; ApplyFilter(); }
 
-    public MainViewModel(ApiClient api, int refreshSeconds = 60, Dispatcher? dispatcher = null)
+    public MainViewModel(ApiClient api, int refreshSeconds = 60, IUiDispatcher? dispatcher = null)
     {
         _dispatcher = dispatcher;
         Activity = new ActivityLogService(dispatcher);
@@ -155,7 +155,7 @@ public partial class MainViewModel : ObservableObject, IDisposable
     {
         if (_disposed || args.Machine.IsLocked) return;
         if (args.Action is "stop" or "reset" or "shutdown" or "reboot"
-            && ConfirmPowerAction?.Invoke(args.Machine, args.Action) != true) return;
+            && (ConfirmPowerAction is null || !await ConfirmPowerAction(args.Machine, args.Action))) return;
         var api = ApiFor(args.Machine);
         if (api is null) return;
 
@@ -303,15 +303,15 @@ public partial class MainViewModel : ObservableObject, IDisposable
 
     private void RunOnUi(Action action)
     {
-        if (_dispatcher is null || _dispatcher.CheckAccess()) action();
-        else _dispatcher.BeginInvoke(action);
+        if (_dispatcher is null || _dispatcher.HasThreadAccess) action();
+        else _dispatcher.Enqueue(action);
     }
 
     private Task<T> OnUiAsync<T>(Func<T> action)
-        => _dispatcher is null || _dispatcher.CheckAccess()
-            ? Task.FromResult(action()) : _dispatcher.InvokeAsync(action).Task;
+        => _dispatcher is null || _dispatcher.HasThreadAccess
+            ? Task.FromResult(action()) : _dispatcher.InvokeAsync(action);
 
-    public Func<MachineData, string, bool>? ConfirmPowerAction { get; set; }
+    public Func<MachineData, string, Task<bool>>? ConfirmPowerAction { get; set; }
     public event Action<MachineData, string>? OnOpenConsole;
     public event Action<SpiceObject>?         OnOpenSpice;
     public event Action?                      OnLogout;

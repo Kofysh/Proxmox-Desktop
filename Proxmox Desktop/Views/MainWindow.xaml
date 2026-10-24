@@ -1,198 +1,126 @@
-<ui:UiWindow x:Class="ProxmoxDesktop.Views.MainWindow"
-             xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
-             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
-             xmlns:conv="clr-namespace:ProxmoxDesktop.Converters"
-             xmlns:ui="http://schemas.lepo.co/wpfui/2022/xaml"
-             Title="Proxmox Desktop"
-             Width="1360"
-             Height="820"
-             MinWidth="1180"
-             MinHeight="560"
-             Background="{ui:ThemeResource ApplicationBackgroundBrush}"
-             ExtendsContentIntoTitleBar="True"
-             WindowBackdropType="Mica"
-             WindowCornerPreference="Round"
-             WindowStartupLocation="CenterScreen">
-    <ui:UiWindow.Resources>
-        <BooleanToVisibilityConverter x:Key="BoolVisibility"/>
-        <conv:NotNullToVisibilityConverter x:Key="MessageVisibility"/>
-        <conv:StatusToBrushConverter x:Key="StatusBrush"/>
-    </ui:UiWindow.Resources>
-    <Grid>
-        <Grid.RowDefinitions>
-            <RowDefinition Height="40"/>
-            <RowDefinition Height="Auto"/>
-            <RowDefinition Height="*"/>
-        </Grid.RowDefinitions>
-        <ui:TitleBar ForceShutdown="False" Grid.Row="0" Title="Proxmox Desktop" Icon="/Resources/Icons/default-icon.ico"/>
-        <Grid Grid.Row="1" Height="64" Margin="24,0,24,0">
-            <Grid.ColumnDefinitions><ColumnDefinition/><ColumnDefinition Width="Auto"/></Grid.ColumnDefinitions>
-            <StackPanel Orientation="Horizontal" VerticalAlignment="Center">
-                <Border Background="#203C86D1" CornerRadius="8" Padding="10" Margin="0,0,12,0"><ui:SymbolIcon Symbol="DesktopTower24" FontSize="24" Foreground="#79BCFF"/></Border>
-                <StackPanel VerticalAlignment="Center">
-                    <TextBlock Text="PROXMOX DESKTOP" FontSize="16" FontWeight="SemiBold"/>
-                    <TextBlock Text="Virtual infrastructure manager" FontSize="11" Opacity="0.65"/>
-                </StackPanel>
-            </StackPanel>
-            <StackPanel Grid.Column="1" Orientation="Horizontal" VerticalAlignment="Center">
-                <TextBlock Text="{Binding TotalCount, StringFormat={} {0} machines}" Margin="0,0,18,0" Opacity="0.7"/>
-                <TextBlock Text="Refreshing…" VerticalAlignment="Center" Margin="0,0,10,0" Visibility="{Binding IsLoading, Converter={StaticResource BoolVisibility}}"/>
-                <ui:Button Content="Refresh" Icon="ArrowSync24" Command="{Binding RefreshCommand}" Padding="14,6"/>
+<Window x:Class="ProxmoxDesktop.Views.MainWindow"
+    xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+    xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+    Title="Proxmox Desktop">
+    <Grid x:Name="Root" RequestedTheme="Dark" Loaded="Root_Loaded">
+        <Grid.RowDefinitions><RowDefinition Height="48"/><RowDefinition Height="*"/></Grid.RowDefinitions>
+        <Grid x:Name="TitleBarDragRegion" Background="Transparent" Padding="20,0">
+            <StackPanel Orientation="Horizontal" Spacing="10" VerticalAlignment="Center">
+                <SymbolIcon Symbol="Library" Foreground="{ThemeResource SystemControlHighlightAccentBrush}"/>
+                <TextBlock Text="Proxmox Desktop" VerticalAlignment="Center"/>
             </StackPanel>
         </Grid>
-        <Grid Grid.Row="2">
-            <Grid.ColumnDefinitions><ColumnDefinition Width="Auto"/><ColumnDefinition Width="*"/></Grid.ColumnDefinitions>
-            <Border Grid.Column="0" Width="224" Margin="12,8,8,12" Padding="8" CornerRadius="10" Background="{ui:ThemeResource CardBackgroundFillColorDefaultBrush}">
-                <DockPanel LastChildFill="True">
-                    <StackPanel DockPanel.Dock="Bottom">
-                        <Separator Margin="4,12"/>
-                        <ui:Button Content="Add server" Icon="Add24" Style="{StaticResource SidebarButton}" Click="AddServer_Click"/>
-                        <ui:Button Content="Sign out" Icon="SignOut24" Style="{StaticResource SidebarButton}" Click="Logout_Click"/>
-                    </StackPanel>
-                    <ScrollViewer VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled">
-                    <StackPanel>
-                        <TextBlock Text="WORKSPACE" FontSize="11" FontWeight="SemiBold" Opacity="0.5" Margin="12,8,0,12"/>
-                        <ui:Button x:Name="NavOverview" Content="Overview" Tag="Overview" Icon="Home24" Style="{StaticResource SidebarButton}" Click="Section_Click" Appearance="Primary" />
-                        <ui:Button x:Name="NavVm" Content="Virtual machines" Tag="Virtual machines" Icon="Desktop24" Style="{StaticResource SidebarButton}" Click="Section_Click" />
-                        <ui:Button x:Name="NavContainers" Content="Containers" Tag="Containers" Icon="Box24" Style="{StaticResource SidebarButton}" Click="Section_Click" />
-                        <ui:Button Content="Nodes" Tag="Nodes" Icon="Server24" Style="{StaticResource SidebarButton}" IsEnabled="False" ToolTip="Not implemented yet" />
-                        <ui:Button Content="Storage" Tag="Storage" Icon="Storage24" Style="{StaticResource SidebarButton}" IsEnabled="False" ToolTip="Not implemented yet" />
-                        <ui:Button Content="Network" Tag="Network" Icon="Globe24" Style="{StaticResource SidebarButton}" IsEnabled="False" ToolTip="Not implemented yet" />
-                        <ui:Button Content="Backups" Tag="Backups" Icon="ArrowDownload24" Style="{StaticResource SidebarButton}" IsEnabled="False" ToolTip="Not implemented yet" />
-                        <ui:Button x:Name="NavActivity" Content="Activity log" Tag="Activity log" Icon="History24" Style="{StaticResource SidebarButton}" Click="Section_Click" />
-                        <ui:Button Content="Users and permissions" Tag="Users and permissions" Icon="People24" Style="{StaticResource SidebarButton}" IsEnabled="False" ToolTip="Not implemented yet" />
-                    </StackPanel>
-                    </ScrollViewer>
-                </DockPanel>
-            </Border>
-            <Grid Grid.Column="1" Margin="18,12,24,18">
+        <NavigationView x:Name="Navigation" Grid.Row="1" IsBackButtonVisible="Collapsed" IsSettingsVisible="False"
+            PaneDisplayMode="Auto" OpenPaneLength="240" CompactPaneLength="56" SelectionChanged="Navigation_SelectionChanged">
+            <NavigationView.MenuItems>
+                <NavigationViewItem Content="Overview" Tag="Overview" IsSelected="True"><NavigationViewItem.Icon><SymbolIcon Symbol="Home"/></NavigationViewItem.Icon></NavigationViewItem>
+                <NavigationViewItem Content="Virtual machines" Tag="Virtual machines"><NavigationViewItem.Icon><SymbolIcon Symbol="Library"/></NavigationViewItem.Icon></NavigationViewItem>
+                <NavigationViewItem Content="Containers" Tag="Containers"><NavigationViewItem.Icon><SymbolIcon Symbol="AllApps"/></NavigationViewItem.Icon></NavigationViewItem>
+                <NavigationViewItem Content="Activity" Tag="Activity"><NavigationViewItem.Icon><SymbolIcon Symbol="List"/></NavigationViewItem.Icon></NavigationViewItem>
+                <NavigationViewItemSeparator/>
+                <NavigationViewItem Content="Nodes" IsEnabled="False" ToolTipService.ToolTip="Not implemented yet"><NavigationViewItem.Icon><SymbolIcon Symbol="Library"/></NavigationViewItem.Icon></NavigationViewItem>
+                <NavigationViewItem Content="Storage" IsEnabled="False" ToolTipService.ToolTip="Not implemented yet"><NavigationViewItem.Icon><SymbolIcon Symbol="Save"/></NavigationViewItem.Icon></NavigationViewItem>
+                <NavigationViewItem Content="Network" IsEnabled="False" ToolTipService.ToolTip="Not implemented yet"><NavigationViewItem.Icon><SymbolIcon Symbol="World"/></NavigationViewItem.Icon></NavigationViewItem>
+                <NavigationViewItem Content="Backups" IsEnabled="False" ToolTipService.ToolTip="Not implemented yet"><NavigationViewItem.Icon><SymbolIcon Symbol="Download"/></NavigationViewItem.Icon></NavigationViewItem>
+                <NavigationViewItem Content="Users and permissions" IsEnabled="False" ToolTipService.ToolTip="Not implemented yet"><NavigationViewItem.Icon><SymbolIcon Symbol="People"/></NavigationViewItem.Icon></NavigationViewItem>
+            </NavigationView.MenuItems>
+            <NavigationView.FooterMenuItems>
+                <NavigationViewItem Content="Add server" Tag="Add server" SelectsOnInvoked="False" Tapped="AddServer_Tapped"><NavigationViewItem.Icon><SymbolIcon Symbol="Add"/></NavigationViewItem.Icon></NavigationViewItem>
+                <NavigationViewItem Content="Sign out" Tag="Sign out" SelectsOnInvoked="False" Tapped="SignOut_Tapped"><NavigationViewItem.Icon><SymbolIcon Symbol="Back"/></NavigationViewItem.Icon></NavigationViewItem>
+            </NavigationView.FooterMenuItems>
+            <Grid Padding="24,16,24,20" RowSpacing="18">
                 <Grid.RowDefinitions><RowDefinition Height="Auto"/><RowDefinition Height="Auto"/><RowDefinition Height="Auto"/><RowDefinition Height="*"/><RowDefinition Height="Auto"/></Grid.RowDefinitions>
-                <StackPanel>
-                    <TextBlock x:Name="SectionTitle" Text="Overview" FontSize="28" FontWeight="SemiBold"/>
-                    <TextBlock Text="Monitor and control your Proxmox VE clusters" Opacity="0.65" Margin="0,2,0,0"/>
-                </StackPanel>
-                <Grid Grid.Row="1" Margin="0,20,0,14">
+                <Grid ColumnSpacing="16">
                     <Grid.ColumnDefinitions><ColumnDefinition Width="*"/><ColumnDefinition Width="Auto"/></Grid.ColumnDefinitions>
-                    <StackPanel>
-                        <TextBlock Text="Search machines" FontSize="12" Opacity="0.65" Margin="0,0,0,4"/>
-                        <ui:TextBox MinWidth="220" MaxWidth="460" HorizontalAlignment="Stretch" Icon="Search24" PlaceholderText="Name, VMID, node or tag" Text="{Binding SearchQuery, UpdateSourceTrigger=PropertyChanged}" Padding="12,8" ToolTip="Search by name, VMID, node, server or tag" AutomationProperties.Name="Search machines"/>
+                    <StackPanel Spacing="6">
+                        <TextBlock x:Name="SectionTitle" Text="Overview" Style="{ThemeResource TitleTextBlockStyle}"/>
+                        <TextBlock Text="Monitor and control your infrastructure" Foreground="{ThemeResource TextFillColorSecondaryBrush}"/>
                     </StackPanel>
-                    <StackPanel Grid.Column="1" Orientation="Horizontal">
-                        <Border Background="#244A38" CornerRadius="6" Padding="12,7" Margin="8,0,0,0">
-                            <TextBlock Foreground="#8BE6A8" Text="{Binding RunningCount, StringFormat={}Running  {0}}"/>
-                        </Border>
-                        <Border Background="#4A292D" CornerRadius="6" Padding="12,7" Margin="8,0,0,0">
-                            <TextBlock Foreground="#FF9DA3" Text="{Binding StoppedCount, StringFormat={}Stopped  {0}}"/>
-                        </Border>
+                    <Button Grid.Column="1" Command="{Binding RefreshCommand}" VerticalAlignment="Center"><StackPanel Orientation="Horizontal" Spacing="8"><SymbolIcon Symbol="Refresh"/><TextBlock Text="Refresh"/></StackPanel></Button>
+                </Grid>
+                <Grid Grid.Row="1" ColumnSpacing="16">
+                    <Grid.ColumnDefinitions><ColumnDefinition Width="*"/><ColumnDefinition Width="Auto"/></Grid.ColumnDefinitions>
+                    <AutoSuggestBox PlaceholderText="Search by name, VMID, node or tag" Text="{Binding SearchQuery, Mode=TwoWay, UpdateSourceTrigger=PropertyChanged}" MaxWidth="480" HorizontalAlignment="Stretch" AutomationProperties.Name="Search machines">
+                        <AutoSuggestBox.QueryIcon><SymbolIcon Symbol="Find"/></AutoSuggestBox.QueryIcon>
+                    </AutoSuggestBox>
+                    <StackPanel Grid.Column="1" Orientation="Horizontal" Spacing="12" VerticalAlignment="Center">
+                        <TextBlock Text="Running" Foreground="{ThemeResource TextFillColorSecondaryBrush}"/><InfoBadge Value="{Binding RunningCount}"/>
+                        <TextBlock Text="Stopped" Foreground="{ThemeResource TextFillColorSecondaryBrush}"/><InfoBadge Value="{Binding StoppedCount}"/>
                     </StackPanel>
                 </Grid>
-                <StackPanel Grid.Row="2" Margin="0,0,0,14">
-                    <WrapPanel>
-                        <StackPanel Margin="0,0,10,8"><TextBlock Text="Type" Opacity="0.65" Margin="0,0,0,4"/>
-                            <ComboBox Width="135" SelectedIndex="{Binding TypeFilterIndex}" AutomationProperties.Name="Machine type">
-                                <ComboBoxItem Content="All types"/><ComboBoxItem Content="Virtual machines"/><ComboBoxItem Content="Containers"/>
-                            </ComboBox>
+                <StackPanel Grid.Row="2" Spacing="12">
+                    <ScrollViewer HorizontalScrollBarVisibility="Auto" HorizontalScrollMode="Enabled" VerticalScrollMode="Disabled" VerticalScrollBarVisibility="Disabled">
+                        <StackPanel Orientation="Horizontal" Spacing="12" Padding="0,0,0,8">
+                            <ComboBox Header="Type" Width="145" SelectedIndex="{Binding TypeFilterIndex, Mode=TwoWay}"><ComboBoxItem Content="All types"/><ComboBoxItem Content="Virtual machines"/><ComboBoxItem Content="Containers"/></ComboBox>
+                            <ComboBox Header="State" Width="120" SelectedIndex="{Binding StatusFilterIndex, Mode=TwoWay}"><ComboBoxItem Content="All states"/><ComboBoxItem Content="Running"/><ComboBoxItem Content="Stopped"/></ComboBox>
+                            <ComboBox Header="Server" Width="165" PlaceholderText="All servers" ItemsSource="{Binding Connections}" SelectedItem="{Binding SelectedConnection, Mode=TwoWay}" DisplayMemberPath="Name"/>
+                            <ComboBox Header="Node" Width="130" PlaceholderText="All nodes" ItemsSource="{Binding NodeList}" SelectedItem="{Binding SelectedNode, Mode=TwoWay}"/>
+                            <ComboBox Header="Sort by" Width="120" SelectedIndex="{Binding SortIndex, Mode=TwoWay}"><ComboBoxItem Content="Name"/><ComboBoxItem Content="VMID"/><ComboBoxItem Content="CPU"/><ComboBoxItem Content="Memory"/><ComboBoxItem Content="Status"/><ComboBoxItem Content="Uptime"/></ComboBox>
+                            <Button Content="Reset filters" Command="{Binding ResetFiltersCommand}" VerticalAlignment="Bottom"/>
                         </StackPanel>
-                        <StackPanel Margin="0,0,10,8"><TextBlock Text="State" Opacity="0.65" Margin="0,0,0,4"/>
-                            <ComboBox Width="110" SelectedIndex="{Binding StatusFilterIndex}" AutomationProperties.Name="Machine state">
-                                <ComboBoxItem Content="All states"/><ComboBoxItem Content="Running"/><ComboBoxItem Content="Stopped"/>
-                            </ComboBox>
-                        </StackPanel>
-                        <StackPanel Margin="0,0,10,8"><TextBlock Text="Server" Opacity="0.65" Margin="0,0,0,4"/>
-                            <ComboBox Width="150" ItemsSource="{Binding Connections}" DisplayMemberPath="Name" SelectedItem="{Binding SelectedConnection}" AutomationProperties.Name="Server"/>
-                        </StackPanel>
-                        <StackPanel Margin="0,0,10,8"><TextBlock Text="Node" Opacity="0.65" Margin="0,0,0,4"/>
-                            <ComboBox Width="120" ItemsSource="{Binding NodeList}" SelectedItem="{Binding SelectedNode}" AutomationProperties.Name="Node"/>
-                        </StackPanel>
-                        <StackPanel Margin="0,0,10,8"><TextBlock Text="Sort by" Opacity="0.65" Margin="0,0,0,4"/>
-                            <ComboBox Width="110" SelectedIndex="{Binding SortIndex}" AutomationProperties.Name="Sort order">
-                                <ComboBoxItem Content="Name"/><ComboBoxItem Content="VMID"/><ComboBoxItem Content="CPU"/><ComboBoxItem Content="Memory"/><ComboBoxItem Content="Status"/><ComboBoxItem Content="Uptime"/>
-                            </ComboBox>
-                        </StackPanel>
-                        <ui:Button Content="Reset filters" Icon="ArrowReset24" Command="{Binding ResetFiltersCommand}" VerticalAlignment="Bottom" Margin="0,0,0,8"/>
-                    </WrapPanel>
-                    <Border Background="#403022" CornerRadius="6" Padding="12,8" Margin="0,8,0,0" Visibility="{Binding StatusMessage, Converter={StaticResource MessageVisibility}}">
-                        <TextBlock Text="{Binding StatusMessage}" TextWrapping="Wrap" Foreground="#FFD899"/>
-                    </Border>
+                    </ScrollViewer>
+                    <InfoBar IsOpen="{Binding StatusMessage, Converter={StaticResource HasText}}" IsClosable="False" Severity="Warning" Message="{Binding StatusMessage}"/>
+                    <ProgressBar IsIndeterminate="True" Visibility="{Binding IsLoading, Converter={StaticResource BoolVisibility}}"/>
                 </StackPanel>
                 <Grid Grid.Row="3">
-                <ListView ItemContainerStyle="{StaticResource MachineListItem}" ScrollViewer.HorizontalScrollBarVisibility="Disabled" ItemsSource="{Binding FilteredMachines}" BorderThickness="0" Background="Transparent">
-                    <ListView.ItemTemplate>
-                        <DataTemplate>
-                            <Border Background="{ui:ThemeResource CardBackgroundFillColorDefaultBrush}" CornerRadius="10" Padding="18">
-                                <Grid>
-                                    <Grid.RowDefinitions><RowDefinition Height="Auto"/><RowDefinition Height="Auto"/></Grid.RowDefinitions>
-                                    <Grid.ColumnDefinitions><ColumnDefinition Width="48"/><ColumnDefinition Width="*"/></Grid.ColumnDefinitions>
-                                    <Border Width="36" Height="36" CornerRadius="8" Background="#203C86D1" VerticalAlignment="Top"><ui:SymbolIcon FontSize="22" Foreground="#79BCFF"><ui:SymbolIcon.Style><Style TargetType="ui:SymbolIcon"><Setter Property="Symbol" Value="Desktop24"/><Style.Triggers><DataTrigger Binding="{Binding IsLxc}" Value="True"><Setter Property="Symbol" Value="Box24"/></DataTrigger></Style.Triggers></Style></ui:SymbolIcon.Style></ui:SymbolIcon></Border>
-                                    <StackPanel Grid.Column="1">
-                                        <TextBlock Text="{Binding Name}" FontSize="16" FontWeight="SemiBold"/>
-                                        <StackPanel Orientation="Horizontal" Opacity="0.62">
-                                            <TextBlock Text="{Binding ServerName}"/>
-                                            <TextBlock Text="  •  VMID "/>
-                                            <TextBlock Text="{Binding Vmid}"/>
+                    <ListView x:Name="MachineList" ItemsSource="{Binding FilteredMachines}" SelectionMode="None" IsItemClickEnabled="False">
+                        <ListView.ItemContainerStyle><Style TargetType="ListViewItem"><Setter Property="HorizontalContentAlignment" Value="Stretch"/><Setter Property="Padding" Value="0"/><Setter Property="Margin" Value="0,0,0,12"/></Style></ListView.ItemContainerStyle>
+                        <ListView.ItemTemplate>
+                            <DataTemplate>
+                                <Border Style="{StaticResource CardStyle}">
+                                    <Grid ColumnSpacing="16" RowSpacing="16">
+                                        <Grid.ColumnDefinitions><ColumnDefinition Width="40"/><ColumnDefinition Width="*"/></Grid.ColumnDefinitions>
+                                        <Grid.RowDefinitions><RowDefinition Height="Auto"/><RowDefinition Height="Auto"/></Grid.RowDefinitions>
+                                        <Border Background="{ThemeResource AccentFillColorDefaultBrush}" CornerRadius="8" Width="40" Height="40" VerticalAlignment="Top"><SymbolIcon Symbol="{Binding IsLxc, Converter={StaticResource MachineIcon}}" Foreground="{ThemeResource TextOnAccentFillColorPrimaryBrush}"/></Border>
+                                        <StackPanel Grid.Column="1" Spacing="6">
+                                            <TextBlock Text="{Binding Name}" Style="{ThemeResource SubtitleTextBlockStyle}" TextTrimming="CharacterEllipsis"/>
+                                            <TextBlock Text="{Binding IdentityText}" Foreground="{ThemeResource TextFillColorSecondaryBrush}"/>
+                                            <TextBlock Text="{Binding LocationText}" Style="{ThemeResource CaptionTextBlockStyle}"/>
+                                            <StackPanel Orientation="Horizontal" Spacing="18">
+                                                <TextBlock Text="{Binding Status}" Foreground="{Binding Status, Converter={StaticResource StatusBrush}}"/>
+                                                <TextBlock Text="{Binding CpuText}"/><TextBlock Text="{Binding MemoryText}"/><TextBlock Text="{Binding UptimeText}"/>
+                                            </StackPanel>
+                                            <TextBlock Text="{Binding Tags}" TextWrapping="Wrap" Foreground="{ThemeResource TextFillColorSecondaryBrush}" Visibility="{Binding Tags, Converter={StaticResource MessageVisibility}}"/>
+                                            <TextBlock Text="{Binding LockText}" Visibility="{Binding IsLocked, Converter={StaticResource BoolVisibility}}" Foreground="{ThemeResource SystemFillColorCautionBrush}"/>
                                         </StackPanel>
-                                        <WrapPanel Margin="0,8,0,0">
-                                            <TextBlock Text="{Binding Status}" Foreground="{Binding Status, Converter={StaticResource StatusBrush}}" Margin="0,0,16,0"/>
-                                            <TextBlock Text="{Binding Type}" Opacity="0.7" Margin="0,0,16,0"/>
-                                            <TextBlock Text="{Binding NodeName}" Opacity="0.7" Margin="0,0,16,0"/>
-                                            <TextBlock Text="{Binding CpuPercent, StringFormat=CPU {0:F1}%}" Margin="0,0,16,0"/>
-                                            <TextBlock Text="{Binding MemPercent, StringFormat=RAM {0:F1}%}" Margin="0,0,16,0"/>
-                                            <TextBlock Text="{Binding UptimeFormatted, StringFormat=Up {0}}"/>
-                                        </WrapPanel>
-                                        <TextBlock Text="{Binding Tags}" Opacity="0.55" FontSize="11" Margin="0,5,0,0"/>
-                                        <TextBlock Text="{Binding Lock, StringFormat=Locked: {0}}" Foreground="#FFD899" Visibility="{Binding Lock, Converter={StaticResource MessageVisibility}}"/>
-                                    </StackPanel>
-                                    <WrapPanel Grid.Row="1" Grid.Column="1" Orientation="Horizontal" Margin="0,12,0,0">
-                                        <ui:Button Content="Start" Icon="Play24" Appearance="Primary" Command="{Binding DataContext.StartCommand, RelativeSource={RelativeSource AncestorType=Window}}" CommandParameter="{Binding}" Padding="12,6"/>
-                                        <ui:Button Content="Shut down" Icon="Power24" ToolTip="Request a graceful shutdown" Command="{Binding DataContext.ShutdownCommand, RelativeSource={RelativeSource AncestorType=Window}}" CommandParameter="{Binding}" Padding="12,6" Margin="6,0,0,0"/>
-                                        <ui:Button Content="Force stop" Icon="Stop24" Appearance="Danger" ToolTip="Immediate stop; unsaved data may be lost" Command="{Binding DataContext.ForceStopCommand, RelativeSource={RelativeSource AncestorType=Window}}" CommandParameter="{Binding}" Padding="12,6" Margin="6,0,0,0"/>
-                                        <ui:Button Content="Console" Icon="WindowConsole20" Command="{Binding DataContext.OpenNoVncCommand, RelativeSource={RelativeSource AncestorType=Window}}" CommandParameter="{Binding}" Padding="12,6" Margin="6,0,0,0"/>
-                                    </WrapPanel>
-                                </Grid>
-                            </Border>
-                        </DataTemplate>
-                    </ListView.ItemTemplate>
-                </ListView>
-                <StackPanel HorizontalAlignment="Center" VerticalAlignment="Center" Visibility="{Binding IsEmpty, Converter={StaticResource BoolVisibility}}" IsHitTestVisible="False">
-                    <TextBlock Text="No machines to display" FontSize="22" FontWeight="SemiBold" HorizontalAlignment="Center"/>
-                    <TextBlock Text="Reset the filters or refresh your connected servers." Opacity="0.65" Margin="0,8,0,0"/>
-                </StackPanel>
+                                        <StackPanel Grid.Row="1" Grid.Column="1" Orientation="Horizontal" Spacing="8">
+                                            <Button Tag="{Binding}" Click="Start_Click" IsEnabled="{Binding IsRunning, Converter={StaticResource Not}}" Style="{StaticResource AccentButtonStyle}"><StackPanel Orientation="Horizontal" Spacing="8"><SymbolIcon Symbol="Play"/><TextBlock Text="Start"/></StackPanel></Button>
+                                            <Button Tag="{Binding}" Click="Console_Click" IsEnabled="{Binding IsRunning}"><StackPanel Orientation="Horizontal" Spacing="8"><SymbolIcon Symbol="Video"/><TextBlock Text="Console"/></StackPanel></Button>
+                                            <Button AutomationProperties.Name="Power options" ToolTipService.ToolTip="Power options"><SymbolIcon Symbol="More"/>
+                                                <Button.Flyout>
+                                                    <MenuFlyout>
+                                                        <MenuFlyoutItem Text="Shut down" Tag="{Binding}" Click="Shutdown_Click"><MenuFlyoutItem.Icon><SymbolIcon Symbol="Stop"/></MenuFlyoutItem.Icon></MenuFlyoutItem>
+                                                        <MenuFlyoutItem Text="Restart" Tag="{Binding}" Click="Restart_Click"><MenuFlyoutItem.Icon><SymbolIcon Symbol="Refresh"/></MenuFlyoutItem.Icon></MenuFlyoutItem>
+                                                        <MenuFlyoutSeparator/>
+                                                        <MenuFlyoutItem Text="Force stop" Tag="{Binding}" Click="ForceStop_Click"><MenuFlyoutItem.Icon><SymbolIcon Symbol="Cancel"/></MenuFlyoutItem.Icon></MenuFlyoutItem>
+                                                    </MenuFlyout>
+                                                </Button.Flyout>
+                                            </Button>
+                                        </StackPanel>
+                                    </Grid>
+                                </Border>
+                            </DataTemplate>
+                        </ListView.ItemTemplate>
+                    </ListView>
+                    <StackPanel HorizontalAlignment="Center" VerticalAlignment="Center" Spacing="12" Visibility="{Binding IsEmpty, Converter={StaticResource BoolVisibility}}" IsHitTestVisible="False">
+                        <SymbolIcon Symbol="Find"/><TextBlock Text="No machines to display" Style="{ThemeResource SubtitleTextBlockStyle}"/><TextBlock Text="Reset your filters or refresh the connected servers."/>
+                    </StackPanel>
                 </Grid>
-                <StackPanel Grid.Row="4" Margin="0,12,0,0">
-                    <DockPanel>
-                        <TextBlock Text="{Binding RefreshSummary}" VerticalAlignment="Center" Opacity="0.65"/>
-                        <ui:Button Content="Activity" Icon="History24" Command="{Binding ToggleActivityPanelCommand}" HorizontalAlignment="Right"/>
-                    </DockPanel>
-                    <Border Margin="0,10,0,0" Padding="12" Background="{ui:ThemeResource CardBackgroundFillColorDefaultBrush}" CornerRadius="8" Visibility="{Binding IsActivityPanelOpen, Converter={StaticResource BoolVisibility}}">
-                        <DockPanel>
-                            <ui:Button DockPanel.Dock="Top" Content="Clear activity" Icon="Delete24" Command="{Binding ClearActivityCommand}" HorizontalAlignment="Right" Margin="0,0,0,8"/>
-                            <ListView ItemsSource="{Binding Activity.Entries}" MaxHeight="150" BorderThickness="0" Background="Transparent">
-                                <ListView.ItemTemplate><DataTemplate>
-                                    <DockPanel Margin="0,5">
-                                        <ui:SymbolIcon FontSize="20" Margin="0,0,12,0" VerticalAlignment="Top">
-                                            <ui:SymbolIcon.Style>
-                                                <Style TargetType="ui:SymbolIcon">
-                                                    <Setter Property="Symbol" Value="Info24"/>
-                                                    <Setter Property="Foreground" Value="#79BCFF"/>
-                                                    <Style.Triggers>
-                                                        <DataTrigger Binding="{Binding Icon}" Value="✓"><Setter Property="Symbol" Value="CheckmarkCircle24"/><Setter Property="Foreground" Value="#8BE6A8"/></DataTrigger>
-                                                        <DataTrigger Binding="{Binding Icon}" Value="!"><Setter Property="Symbol" Value="Warning24"/><Setter Property="Foreground" Value="#FFD899"/></DataTrigger>
-                                                        <DataTrigger Binding="{Binding Icon}" Value="×"><Setter Property="Symbol" Value="DismissCircle24"/><Setter Property="Foreground" Value="#FF9DA3"/></DataTrigger>
-                                                    </Style.Triggers>
-                                                </Style>
-                                            </ui:SymbolIcon.Style>
-                                        </ui:SymbolIcon>
-                                        <StackPanel>
-                                            <TextBlock TextWrapping="Wrap"><Run Text="{Binding TimeText}"/><Run Text="  "/><Run Text="{Binding Title}"/></TextBlock>
-                                            <TextBlock Text="{Binding Detail}" Opacity="0.6" TextWrapping="Wrap"/>
-                                        </StackPanel>
-                                    </DockPanel>
-                                </DataTemplate></ListView.ItemTemplate>
+                <StackPanel Grid.Row="4" Spacing="12">
+                    <Grid><Grid.ColumnDefinitions><ColumnDefinition Width="*"/><ColumnDefinition Width="Auto"/></Grid.ColumnDefinitions>
+                        <TextBlock Text="{Binding RefreshSummary}" Foreground="{ThemeResource TextFillColorSecondaryBrush}" VerticalAlignment="Center"/>
+                        <Button Grid.Column="1" Command="{Binding ToggleActivityPanelCommand}"><StackPanel Orientation="Horizontal" Spacing="8"><SymbolIcon Symbol="List"/><TextBlock Text="Activity"/></StackPanel></Button>
+                    </Grid>
+                    <Border Style="{StaticResource CardStyle}" Visibility="{Binding IsActivityPanelOpen, Converter={StaticResource BoolVisibility}}">
+                        <Grid RowSpacing="8"><Grid.RowDefinitions><RowDefinition Height="Auto"/><RowDefinition Height="*"/></Grid.RowDefinitions>
+                            <Button Content="Clear activity" Command="{Binding ClearActivityCommand}" HorizontalAlignment="Right"/>
+                            <ListView Grid.Row="1" ItemsSource="{Binding Activity.Entries}" MaxHeight="160" SelectionMode="None">
+                                <ListView.ItemTemplate><DataTemplate><StackPanel Spacing="4" Padding="0,6"><TextBlock Text="{Binding Title}" TextWrapping="Wrap"/><TextBlock Text="{Binding Detail}" Foreground="{ThemeResource TextFillColorSecondaryBrush}" TextWrapping="Wrap"/><TextBlock Text="{Binding TimeText}" Style="{ThemeResource CaptionTextBlockStyle}"/></StackPanel></DataTemplate></ListView.ItemTemplate>
                             </ListView>
-                        </DockPanel>
+                        </Grid>
                     </Border>
                 </StackPanel>
             </Grid>
-        </Grid>
+        </NavigationView>
     </Grid>
-</ui:UiWindow>
+</Window>

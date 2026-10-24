@@ -1,23 +1,33 @@
-using System.Windows;
+using Microsoft.UI.Xaml;
+using ProxmoxDesktop.Api;
 using ProxmoxDesktop.Views;
 
 namespace ProxmoxDesktop;
 
 public partial class App : Application
 {
-    public new static Window? MainWindow { get; private set; }
+    private static readonly HashSet<Window> Windows = [];
+    public App() => InitializeComponent();
 
-    protected override void OnStartup(StartupEventArgs e)
+    protected override void OnLaunched(LaunchActivatedEventArgs args) => OpenLogin();
+
+    public static void Track(Window window)
     {
-        base.OnStartup(e);
-        MainWindow = new LoginWindow();
-        MainWindow.Show();
+        Windows.Add(window);
+        window.Closed += (_, _) => Windows.Remove(window);
     }
 
-    public static void ShowMainWindow(Api.IApiClient api)
+    public static void OpenLogin(Action<IApiClient>? onConnected = null)
     {
-        var window = new MainWindow((Api.ApiClient)api);
-        MainWindow = window;
-        window.Show();
+        var window = new LoginWindow(onConnected);
+        Track(window);
+        window.Activate();
+    }
+
+    public static void ShowMainWindow(IApiClient api)
+    {
+        var window = new MainWindow((ApiClient)api);
+        Track(window);
+        window.Activate();
     }
 }

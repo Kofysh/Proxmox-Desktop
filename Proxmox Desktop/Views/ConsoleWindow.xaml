@@ -1,17 +1,16 @@
-<ui:UiWindow x:Class="ProxmoxDesktop.Views.ConsoleWindow"
-        xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
-        xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
-        xmlns:ui="http://schemas.lepo.co/wpfui/2022/xaml"
-        xmlns:webview="clr-namespace:Microsoft.Web.WebView2.Wpf;assembly=Microsoft.Web.WebView2.Wpf"
-        Title="Proxmox Console" MinWidth="720" MinHeight="480"
-        ExtendsContentIntoTitleBar="True" WindowBackdropType="Mica" WindowCornerPreference="Round"
-        Background="{ui:ThemeResource ApplicationBackgroundBrush}">
-    <Grid>
-        <Grid.RowDefinitions><RowDefinition Height="40"/><RowDefinition Height="Auto"/><RowDefinition Height="*"/></Grid.RowDefinitions>
-        <ui:TitleBar ForceShutdown="False" Title="{Binding Title, RelativeSource={RelativeSource AncestorType=Window}}" Icon="/Resources/Icons/default-icon.ico"/>
-        <Border Grid.Row="1" Padding="16,10" Background="{ui:ThemeResource CardBackgroundFillColorDefaultBrush}">
-            <StackPanel Orientation="Horizontal"><ui:SymbolIcon Symbol="WindowConsole20" FontSize="20" Margin="0,0,10,0"/><TextBlock Text="{Binding Title, RelativeSource={RelativeSource AncestorType=Window}}" VerticalAlignment="Center"/></StackPanel>
-        </Border>
-        <webview:WebView2 Grid.Row="2" x:Name="ConsoleWebView"/>
+<Window x:Class="ProxmoxDesktop.Views.ConsoleWindow"
+    xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+    xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+    Title="Proxmox Console">
+    <Grid x:Name="Root" RequestedTheme="Dark" Loaded="Root_Loaded">
+        <Grid.RowDefinitions><RowDefinition Height="48"/><RowDefinition Height="Auto"/><RowDefinition Height="*"/></Grid.RowDefinitions>
+        <Grid x:Name="TitleBarDragRegion" Padding="20,0" Background="Transparent">
+            <StackPanel Orientation="Horizontal" Spacing="10" VerticalAlignment="Center"><SymbolIcon Symbol="Video"/><TextBlock x:Name="ConsoleTitle" Text="Proxmox Console" VerticalAlignment="Center"/></StackPanel>
+        </Grid>
+        <InfoBar x:Name="ConsoleError" Grid.Row="1" Severity="Error" Title="Console unavailable" IsClosable="False"/>
+        <Grid Grid.Row="2">
+            <WebView2 x:Name="ConsoleWebView"/>
+            <ProgressRing x:Name="LoadingRing" IsActive="True" HorizontalAlignment="Center" VerticalAlignment="Center"/>
+        </Grid>
     </Grid>
-</ui:UiWindow>
+</Window>

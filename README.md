@@ -14,9 +14,9 @@
 
 ## Overview
 
-**Proxmox Desktop** is a native WPF application for managing Proxmox VE infrastructure from a clean, focused Windows interface. It brings the most common administration tasks together in one dashboard for virtual machines, LXC containers, nodes, storage, tasks and consoles.
+**Proxmox Desktop** is a native WinUI 3 application for managing Proxmox VE infrastructure from a clean, focused Windows interface. It brings the most common administration tasks together in one dashboard for virtual machines, LXC containers, nodes, storage, tasks and consoles.
 
-The project is built with **.NET 10**, **WPF**, **WPF-UI**, **MVVM**, **WebView2** and the Proxmox VE REST API. The interface is designed for fast daily administration while keeping authentication and local secret storage aligned with Windows capabilities.
+The project is built with **.NET 10**, **WinUI 3**, **Windows App SDK**, **MVVM**, **WebView2** and the Proxmox VE REST API. The interface is designed for fast daily administration while keeping authentication and local secret storage aligned with Windows capabilities.
 
 ## Highlights
 
@@ -141,18 +141,30 @@ a Proxmox server or credentials:
 dotnet test tests/ProxmoxDesktop.Tests/ProxmoxDesktop.Tests.csproj --configuration Release
 ```
 
-It runs in the build workflow before publication. The test project links the API
-and query source files directly so these checks can also run on Linux. It does
-not execute WPF or replace Windows UI and live-cluster integration testing.
+It runs independently on Linux in CI. Native XAML compilation, publication and
+UI Automation smoke tests run on the Windows runner. The smoke test opens the
+published executable, checks the login controls and Connect button bounds, and
+switches to token mode. It does not submit credentials or test a real cluster.
 
-For compilation on Linux with the .NET 10 SDK, enable Windows targeting without
-changing the project:
+## Native Windows build
 
-```sh
-dotnet build "Proxmox Desktop/ProxmoxDesktop.csproj" --configuration Release -p:Platform=x64 -p:EnableWindowsTargeting=true
+The application uses Microsoft.UI.Xaml controls throughout. WPF and WPF-UI are
+removed. Native SymbolIcon controls use the font resources supplied by WinUI.
+
+Build with .NET 10 and the Windows SDK on Windows (Visual Studio 2022 with the
+WinUI application development workload is recommended):
+
+```powershell
+dotnet restore "Proxmox Desktop/ProxmoxDesktop.csproj" -p:Platform=x64
+dotnet build "Proxmox Desktop/ProxmoxDesktop.csproj" -c Release -p:Platform=x64
+dotnet publish "Proxmox Desktop/ProxmoxDesktop.csproj" -c Release -r win-x64 --self-contained true -p:Platform=x64 -o output/ProxmoxDesktop
+powershell -NoProfile -File scripts/Smoke-WinUI.ps1 -ExecutablePath output/ProxmoxDesktop/ProxmoxDesktop.exe
 ```
 
-The WPF interface, WebView2 consoles and Windows DPAPI still require Windows.
+The installer includes .NET and Windows App SDK dependencies. WebView2 is still
+required for embedded consoles. The Microsoft WinUI XAML compiler requires
+Windows: Linux can restore packages and run the platform-independent tests,
+but cannot produce or validate a native application build.
 
 ## Project structure
 
@@ -160,18 +172,18 @@ The WPF interface, WebView2 consoles and Windows DPAPI still require Windows.
 Proxmox Desktop/
 ├── Api/                  HTTP client, API models and responses
 ├── Config/               JSON configuration and DPAPI protection
-├── Converters/           WPF value converters
+├── Converters/           WinUI value converters
 ├── Services/             Notifications and activity logging
 ├── ViewModels/           MVVM presentation logic
-├── Views/                WPF windows and application screens
+├── Views/                WinUI 3 windows and application screens
 └── ProxmoxDesktop.csproj
 ```
 
 ### Main technologies
 
 - .NET 10
-- WPF
-- WPF-UI 2.1.0
+- WinUI 3
+- Windows App SDK 1.8 (unpackaged, self-contained)
 - CommunityToolkit.Mvvm 8.4.2
 - Microsoft.Web.WebView2 1.0.4258.31
 - System.Text.Json
@@ -187,7 +199,7 @@ Proxmox Desktop/
 
 ## Roadmap
 
-- [x] Modern WPF dashboard
+- [x] Native WinUI 3 dashboard
 - [x] Password, TOTP and API token authentication
 - [x] Server endpoint validation
 - [x] VM and LXC overview

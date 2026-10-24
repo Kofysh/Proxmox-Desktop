@@ -18,7 +18,7 @@ public sealed class ApiClient : IApiClient
     private const string Sentinel403 = "__403__";
     private const int    RetryCount  = 2;
     private const string ClientUserAgent =
-        "ProxmoxDesktop/2.6.0 (Windows; WPF; .NET 10; win-x64)";
+        "ProxmoxDesktop/3.0.0 (Windows; WinUI 3; .NET 10; win-x64)";
 
     private readonly HttpClient         _http;
     private DataTicket?         _ticket;

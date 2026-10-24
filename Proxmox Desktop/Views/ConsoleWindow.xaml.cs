@@ -1,31 +1,38 @@
-using System.Windows;
+using Microsoft.UI.Xaml;
 using ProxmoxDesktop.Api.Models;
+using ProxmoxDesktop.Services;
 
 namespace ProxmoxDesktop.Views;
 
-public partial class ConsoleWindow : Wpf.Ui.Controls.UiWindow
+public sealed partial class ConsoleWindow : Window
 {
-    private readonly string _url;
+    private readonly Uri _uri;
+    private bool _closed;
     public ConsoleWindow(MachineData machine, string url)
     {
+        _uri = new Uri(url);
         InitializeComponent();
-        _url = url;
-        Title = $"Console - {machine.Name} (VMID {machine.Vmid})";
-        Width = 1280;
-        Height = 780;
-        Loaded += async (_, _) =>
+        Title = $"Console · {machine.Name} · VMID {machine.Vmid}";
+        ConsoleTitle.Text = Title;
+        WindowChrome.Apply(this, TitleBarDragRegion, 1280, 800);
+        Closed += (_, _) => { _closed = true; ConsoleWebView.Close(); };
+    }
+
+    private async void Root_Loaded(object sender, RoutedEventArgs e)
+    {
+        try
         {
-            try
+            await ConsoleWebView.EnsureCoreWebView2Async();
+            if (!_closed) ConsoleWebView.Source = _uri;
+        }
+        catch
+        {
+            if (!_closed)
             {
-                await ConsoleWebView.EnsureCoreWebView2Async();
-                ConsoleWebView.CoreWebView2.Navigate(_url);
+                ConsoleError.Message = "The embedded console could not start. Install Microsoft Edge WebView2 Runtime and reopen the console.";
+                ConsoleError.IsOpen = true;
             }
-            catch
-            {
-                new FluentDialog(this, "Console unavailable",
-                    "The embedded console could not start. Check that Microsoft Edge WebView2 Runtime is installed, then reopen the console.").ShowDialog();
-                Close();
-            }
-        };
+        }
+        finally { if (!_closed) { LoadingRing.IsActive = false; LoadingRing.Visibility = Visibility.Collapsed; } }
     }
 }

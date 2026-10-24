@@ -15,6 +15,10 @@
       <PrivateAssets>all</PrivateAssets>
     </PackageReference>
     <Compile Include="../../Proxmox Desktop/Api/**/*.cs" Link="Api/%(RecursiveDir)%(Filename)%(Extension)" />
+    <Compile Include="../../Proxmox Desktop/ViewModels/MainViewModel.cs" Link="MainViewModel.cs" />
+    <Compile Include="../../Proxmox Desktop/Services/IUiDispatcher.cs" Link="IUiDispatcher.cs" />
+    <Compile Include="../../Proxmox Desktop/Services/ActivityLogService.cs" Link="ActivityLogService.cs" />
+    <Compile Include="../../Proxmox Desktop/Services/NotificationService.cs" Link="NotificationService.cs" />
     <Compile Include="../../Proxmox Desktop/ViewModels/LoginViewModel.cs" Link="LoginViewModel.cs" />
     <Compile Include="../../Proxmox Desktop/Config/*.cs" Link="Config/%(Filename)%(Extension)" />
     <Compile Include="../../Proxmox Desktop/Services/MachineQuery.cs" Link="MachineQuery.cs" />
