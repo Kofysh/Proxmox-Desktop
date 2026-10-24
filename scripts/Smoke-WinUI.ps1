@@ -15,7 +15,7 @@ if (!(Test-Path -LiteralPath (Join-Path (Split-Path $path) 'App.xbf'))) {
     Write-Output '::error title=WinUI publication::Missing compiled application resources: App.xbf'
     throw 'Missing compiled application resources: App.xbf'
 }
-foreach ($view in @('LoginWindow', 'MainWindow', 'ConsoleView')) {
+foreach ($view in @('LoginWindow', 'MainWindow', 'ConsoleView', 'HistoryView', 'AdministrationView')) {
     $viewPath = Join-Path (Split-Path $path) "Views/$view.xbf"
     if (!(Test-Path -LiteralPath $viewPath)) {
         Write-Output "::error title=WinUI publication::Missing compiled view: Views/$view.xbf"

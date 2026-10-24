@@ -196,7 +196,10 @@ public sealed partial class AdministrationView : UserControl, IDisposable
             await ReloadAsync();
             if (_disposed) return;
             Notice.Severity = InfoBarSeverity.Success;
-            Notice.Message = task is not null ? $"Task submitted: {task}. Open Tasks to check its execution status." : section == AdminSection.Network && operation != "apply" ? "Change saved. Review the interfaces before applying pending changes." : "Change saved.";
+            Notice.Message = task is not null ? $"Task submitted: {task}. Open Tasks to check its execution status."
+                : section == AdminSection.Network && operation == "revert" ? "Pending network changes discarded."
+                : section == AdminSection.Network && operation != "apply" ? "Change staged. Review the interfaces before applying pending changes."
+                : "Change saved.";
             Notice.IsOpen = true;
         }
         catch (OperationCanceledException) { }

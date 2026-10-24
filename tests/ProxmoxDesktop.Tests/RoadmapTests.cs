@@ -39,6 +39,41 @@ public class RoadmapTests
     }
 
     [Fact]
+    public async Task BulkRechecksLocksAfterConfirmationAndSubmitsEligibleMachineOnlyOnce()
+    {
+        var posts = new List<string>();
+        var api = new ApiClient(new ServerInfo("example.invalid"), new Transport(r =>
+        { if (r.Method == HttpMethod.Post) posts.Add(r.RequestUri!.AbsolutePath); return Json(); }));
+        await api.LoginWithTokenAsync("test@pve!test", "test-only");
+        using var vm = new MainViewModel(api);
+        vm.Machines.Add(Machine(100)); vm.Machines.Add(Machine(101));
+        vm.ConfirmBulkPowerAction = (_, _) =>
+        {
+            vm.Machines[1] = Machine(101) with { Lock = "backup" };
+            return Task.FromResult(true);
+        };
+        var results = await vm.BulkActionAsync([Machine(100), Machine(100), Machine(101), Machine(102)], "shutdown");
+        Assert.Equal("/api2/json/nodes/pve/qemu/100/status/shutdown", Assert.Single(posts));
+        Assert.Equal(3, results.Count);
+        Assert.Equal(2, results.Count(r => r.Outcome.Contains("locked")));
+        Assert.False(vm.IsBulkRunning);
+    }
+
+    [Fact]
+    public async Task PowerSubmissionDoesNotRetryTransportFailure()
+    {
+        var posts = 0;
+        using var api = new ApiClient(new ServerInfo("example.invalid"), new Transport(r =>
+        {
+            if (r.Method == HttpMethod.Get) return Json();
+            posts++; throw new HttpRequestException("Connection lost after sending request");
+        }));
+        await api.LoginWithTokenAsync("test@pve!test", "test-only");
+        Assert.Equal(PowerResult.Error, await api.PowerActionAsync(Machine(100), "shutdown"));
+        Assert.Equal(1, posts);
+    }
+
+    [Fact]
     public async Task BulkDeduplicatesFullIdentityAndReportsPartialResults()
     {
         var requests = new List<MachineData>();
