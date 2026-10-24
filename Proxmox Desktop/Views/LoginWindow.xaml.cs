@@ -38,9 +38,4 @@ public partial class LoginWindow : Window
             await ViewModel.LoadRealmsAsync();
     }
 
-    private async void Realm_DropDownOpened(object sender, EventArgs e)
-    {
-        if (ViewModel.Realms.Count == 0 && !ViewModel.IsBusy)
-            await ViewModel.LoadRealmsAsync();
-    }
 }

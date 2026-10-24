@@ -18,7 +18,7 @@ public sealed class ApiClient : IApiClient
     private const string Sentinel403 = "__403__";
     private const int    RetryCount  = 2;
     private const string ClientUserAgent =
-        "ProxmoxDesktop/2.5.0 (Windows; WPF; .NET 10; win-x64)";
+        "ProxmoxDesktop/2.5.1 (Windows; WPF; .NET 10; win-x64)";
 
     private readonly HttpClient         _http;
     private DataTicket?         _ticket;
@@ -91,6 +91,13 @@ public sealed class ApiClient : IApiClient
         string username, string password, string realm,
         string? otp = null, CancellationToken ct = default)
     {
+        username = username.Trim();
+        var suffix = $"@{realm}";
+        if (username.EndsWith(suffix, StringComparison.OrdinalIgnoreCase))
+            username = username[..^suffix.Length];
+        else if (username.Contains('@'))
+            return LoginResult.Failure("The username realm does not match the selected authentication realm.");
+
         var form = new Dictionary<string, string>
         {
             ["username"] = $"{username}@{realm}",

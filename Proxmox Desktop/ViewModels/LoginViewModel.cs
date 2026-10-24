@@ -12,11 +12,28 @@ public partial class LoginViewModel : ObservableObject
 {
     // ─── Server ──────────────────────────────────────────────────────────────────────────
     [ObservableProperty]
-    [NotifyCanExecuteChangedFor(nameof(LoginCommand))]
+    [NotifyCanExecuteChangedFor(nameof(LoginCommand), nameof(LoadRealmsCommand))]
     private string server = string.Empty;
 
-    [ObservableProperty] private string port    = "8006";
-    [ObservableProperty] private bool   skipSsl;
+    [ObservableProperty]
+    [NotifyCanExecuteChangedFor(nameof(LoginCommand), nameof(LoadRealmsCommand))]
+    private string port = "8006";
+    [ObservableProperty] private bool skipSsl;
+
+    partial void OnServerChanged(string value) => InvalidateEndpoint();
+    partial void OnPortChanged(string value) => InvalidateEndpoint();
+    partial void OnSkipSslChanged(bool value) => InvalidateEndpoint();
+
+    private void InvalidateEndpoint()
+    {
+        _api?.Dispose();
+        _api = null;
+        Realms.Clear();
+        SelectedRealm = null;
+        TotpVisible = false;
+        Otp = string.Empty;
+        ErrorMessage = null;
+    }
 
     // ─── Credentials ────────────────────────────────────────────────────────────────────
     [ObservableProperty]
@@ -26,6 +43,16 @@ public partial class LoginViewModel : ObservableObject
     [ObservableProperty]
     [NotifyCanExecuteChangedFor(nameof(LoginCommand))]
     private string password = string.Empty;
+
+    partial void OnUsernameChanged(string value) => ResetTotp();
+    partial void OnPasswordChanged(string value) => ResetTotp();
+    partial void OnSelectedRealmChanged(RealmData? value) => ResetTotp();
+
+    private void ResetTotp()
+    {
+        TotpVisible = false;
+        Otp = string.Empty;
+    }
 
     [ObservableProperty] private string  otp         = string.Empty;
     [ObservableProperty] private bool    totpVisible;
@@ -41,7 +68,12 @@ public partial class LoginViewModel : ObservableObject
     [NotifyCanExecuteChangedFor(nameof(LoginCommand))]
     private bool useApiToken;
 
-    partial void OnUseApiTokenChanged(bool value) => ErrorMessage = null;
+    partial void OnUseApiTokenChanged(bool value)
+    {
+        ErrorMessage = null;
+        TotpVisible = false;
+        Otp = string.Empty;
+    }
 
     [ObservableProperty]
     [NotifyCanExecuteChangedFor(nameof(LoginCommand))]
@@ -52,37 +84,63 @@ public partial class LoginViewModel : ObservableObject
     private string tokenSecret = string.Empty;
 
     // ─── State ──────────────────────────────────────────────────────────────────────────
-    [ObservableProperty] private bool    isBusy;
+    [ObservableProperty]
+    [NotifyCanExecuteChangedFor(nameof(LoginCommand), nameof(LoadRealmsCommand))]
+    private bool isBusy;
     [ObservableProperty] private string? errorMessage;
 
     private readonly ConfigurationService _config;
+    private readonly Func<ServerInfo, ApiClient> _createApi;
     private ApiClient? _api;
     public  IApiClient? ApiClient => _api;
 
-    public LoginViewModel(ConfigurationService config)
+    public LoginViewModel(ConfigurationService config) : this(config, info => new ApiClient(info)) { }
+
+    internal LoginViewModel(ConfigurationService config, Func<ServerInfo, ApiClient> createApi)
     {
         _config = config;
+        _createApi = createApi;
         LoadSaved();
     }
 
     // ─── Commands ─────────────────────────────────────────────────────────────────────
 
-    [RelayCommand]
+    private bool CanLoadRealms() => !IsBusy && !string.IsNullOrWhiteSpace(Server) && !string.IsNullOrWhiteSpace(Port);
+
+    [RelayCommand(CanExecute = nameof(CanLoadRealms))]
     public async Task LoadRealmsAsync(CancellationToken ct = default)
     {
-        if (string.IsNullOrWhiteSpace(Server) || string.IsNullOrWhiteSpace(Port)) return;
-        IsBusy = true; ErrorMessage = null; Realms.Clear();
+        if (!CanLoadRealms()) return;
+        IsBusy = true;
+        try { await LoadEndpointAsync(ct); }
+        finally { IsBusy = false; }
+    }
+
+    private async Task LoadEndpointAsync(CancellationToken ct)
+    {
+        var selectedRealm = SelectedRealm?.Realm;
+        var pendingOtp = Otp;
+        var pendingTotp = TotpVisible;
+        ErrorMessage = null;
+        SelectedRealm = null;
+        Realms.Clear();
         try
         {
             _api?.Dispose();
-            _api = new ApiClient(NormalizeServer(Server), NormalizePort(Port), SkipSsl);
+            _api = _createApi(new ServerInfo(NormalizeServer(Server), int.Parse(NormalizePort(Port)), SkipSsl));
             var version = await _api.VerifyProxmoxAsync(ct);
             foreach (var r in await _api.GetRealmsAsync(ct)) Realms.Add(r);
-            SelectedRealm = Realms.FirstOrDefault();
+            if (selectedRealm is not null && !Realms.Any(r => r.Realm == selectedRealm))
+                throw new InvalidOperationException($"Authentication realm '{selectedRealm}' is no longer available. Reload realms and select one before connecting.");
+            SelectedRealm = Realms.FirstOrDefault(r => r.Realm == selectedRealm)
+                ?? Realms.FirstOrDefault(r => r.Realm == "pam")
+                ?? Realms.FirstOrDefault();
+            Otp = pendingOtp;
+            TotpVisible = pendingTotp;
             if (Realms.Count == 0)
                 throw new InvalidOperationException($"Proxmox VE {version} was detected, but no authentication realms were returned.");
         }
-        catch (UriFormatException) { ErrorMessage = "Enter a valid server hostname or IP address."; _api = null; }
+        catch (UriFormatException) { ErrorMessage = "Enter a valid server hostname or IP address."; }
         catch (HttpRequestException ex) when (ex.StatusCode == System.Net.HttpStatusCode.Unauthorized)
         {
             // A reverse proxy can protect the public version endpoint with HTTP auth.
@@ -90,24 +148,33 @@ public partial class LoginViewModel : ObservableObject
             Realms.Add(new RealmData { Realm = "pam", Type = "pam", Comment = "Default Proxmox realm" });
             SelectedRealm = Realms[0];
         }
-        catch (HttpRequestException ex) { ErrorMessage = $"This address is not reachable as Proxmox VE: {ex.Message}"; _api = null; }
-        catch (FormatException) { ErrorMessage = "Port must be a number between 1 and 65535."; _api = null; }
+        catch (HttpRequestException ex) { ErrorMessage = $"This address is not reachable as Proxmox VE: {ex.Message}"; }
+        catch (FormatException) { ErrorMessage = "Port must be a number between 1 and 65535."; }
         catch (Exception ex)
         {
             ErrorMessage = $"This address is not a Proxmox VE server: {ex.Message}";
-            _api = null;
         }
-        finally { IsBusy = false; }
+        finally
+        {
+            if (ErrorMessage is not null)
+            {
+                _api?.Dispose();
+                _api = null;
+                Realms.Clear();
+                SelectedRealm = null;
+            }
+        }
     }
 
     [RelayCommand(CanExecute = nameof(CanLogin))]
     public async Task LoginAsync(CancellationToken ct = default)
     {
+        if (!CanLogin()) return;
         IsBusy = true; ErrorMessage = null;
         try
         {
             // Always validate the current endpoint before sending credentials.
-            await LoadRealmsAsync(ct);
+            await LoadEndpointAsync(ct);
             if (_api is null) return;
             var result = UseApiToken
                 ? await _api.LoginWithTokenAsync(TokenId.Trim(), TokenSecret.Trim(), ct)

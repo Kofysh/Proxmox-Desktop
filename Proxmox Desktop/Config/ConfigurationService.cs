@@ -40,6 +40,7 @@ public sealed class ConfigurationService
     }
 
     /// <summary>Protects <paramref name="plaintext"/> using Windows DPAPI (current user scope).</summary>
+    [System.Runtime.Versioning.SupportedOSPlatform("windows")]
     public static string? ProtectSecret(string? plaintext)
     {
         if (string.IsNullOrEmpty(plaintext)) return null;
@@ -50,6 +51,7 @@ public sealed class ConfigurationService
     }
 
     /// <summary>Decrypts a DPAPI-protected value.</summary>
+    [System.Runtime.Versioning.SupportedOSPlatform("windows")]
     public static string? UnprotectSecret(string? ciphertext)
     {
         if (string.IsNullOrEmpty(ciphertext)) return null;

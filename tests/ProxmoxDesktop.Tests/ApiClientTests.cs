@@ -31,7 +31,7 @@ public class ApiClientTests
             return Json("{\"data\":[]}");
         });
         await api.LoginWithTokenAsync("test@pve!test", "test-only");
-        Assert.Equal("ProxmoxDesktop/2.5.0 (Windows; WPF; .NET 10; win-x64)", userAgent);
+        Assert.Equal("ProxmoxDesktop/2.5.1 (Windows; WPF; .NET 10; win-x64)", userAgent);
     }
 
     [Fact]
@@ -89,5 +89,31 @@ public class ApiClientTests
         using var api = Client((_, _) => Json("{\"data\":[]}"));
         await api.LoginWithTokenAsync("test@pve!test", "test-only");
         Assert.Empty(await api.GetAllMachinesAsync());
+    }
+
+    [Theory]
+    [InlineData("root", "pam", "root%40pam")]
+    [InlineData("root@pam", "pam", "root%40pam")]
+    [InlineData("alice@pve", "pve", "alice%40pve")]
+    public async Task QualifiedUsernameDoesNotDuplicateRealm(string username, string realm, string expected)
+    {
+        string? submitted = null;
+        using var api = Client((req, _) =>
+        {
+            submitted = req.Content!.ReadAsStringAsync().GetAwaiter().GetResult();
+            return Json("{}", HttpStatusCode.Unauthorized);
+        });
+        await api.LoginAsync(username, "test-only", realm);
+        Assert.Contains($"username={expected}&", submitted);
+    }
+
+    [Fact]
+    public async Task MismatchedUsernameRealmDoesNotSendCredentials()
+    {
+        var requests = 0;
+        using var api = Client((_, _) => { requests++; return Json("{}"); });
+        var result = await api.LoginAsync("root@pam", "test-only", "pve");
+        Assert.False(result.IsSuccess);
+        Assert.Equal(0, requests);
     }
 }

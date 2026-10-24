@@ -7,12 +7,16 @@
     <IsTestProject>true</IsTestProject>
   </PropertyGroup>
   <ItemGroup>
+    <PackageReference Include="CommunityToolkit.Mvvm" Version="8.4.2" />
+    <PackageReference Include="System.Security.Cryptography.ProtectedData" Version="10.0.12" />
     <PackageReference Include="Microsoft.NET.Test.Sdk" Version="17.14.1" />
     <PackageReference Include="xunit" Version="2.9.3" />
     <PackageReference Include="xunit.runner.visualstudio" Version="3.1.4">
       <PrivateAssets>all</PrivateAssets>
     </PackageReference>
     <Compile Include="../../Proxmox Desktop/Api/**/*.cs" Link="Api/%(RecursiveDir)%(Filename)%(Extension)" />
+    <Compile Include="../../Proxmox Desktop/ViewModels/LoginViewModel.cs" Link="LoginViewModel.cs" />
+    <Compile Include="../../Proxmox Desktop/Config/*.cs" Link="Config/%(Filename)%(Extension)" />
     <Compile Include="../../Proxmox Desktop/Services/MachineQuery.cs" Link="MachineQuery.cs" />
   </ItemGroup>
 </Project>
