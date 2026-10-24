@@ -1,6 +1,7 @@
 using System.IO;
 using Microsoft.UI.Xaml;
 using Microsoft.UI.Xaml.Controls;
+using Microsoft.UI.Xaml.Automation.Peers;
 using Microsoft.Web.WebView2.Core;
 using ProxmoxDesktop.Api.Models;
 
@@ -18,6 +19,16 @@ public sealed partial class ConsoleView : UserControl, IDisposable
     }
 
     public ConsoleView(ConsoleSession session) : this() => _session = session;
+
+    protected override AutomationPeer OnCreateAutomationPeer() => new ConsoleViewAutomationPeer(this);
+
+    private sealed class ConsoleViewAutomationPeer(ConsoleView owner) : FrameworkElementAutomationPeer(owner)
+    {
+        protected override string GetClassNameCore() => nameof(ConsoleView);
+        protected override AutomationControlType GetAutomationControlTypeCore() => AutomationControlType.Pane;
+        protected override bool IsControlElementCore() => true;
+        protected override bool IsContentElementCore() => true;
+    }
 
     private async void Root_Loaded(object sender, RoutedEventArgs e)
     {
