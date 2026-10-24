@@ -1,7 +1,10 @@
 using System.IO;
+using System.Numerics;
+using Microsoft.UI.Composition;
 using Microsoft.UI.Xaml;
 using Microsoft.UI.Xaml.Controls;
 using Microsoft.UI.Xaml.Automation.Peers;
+using Microsoft.UI.Xaml.Hosting;
 using Microsoft.Web.WebView2.Core;
 using ProxmoxDesktop.Api.Models;
 
@@ -12,6 +15,8 @@ public sealed partial class ConsoleView : UserControl, IDisposable
     private readonly ConsoleSession? _session;
     private bool _closed;
     private bool _initializing;
+    private CompositionRoundedRectangleGeometry? _viewportGeometry;
+    private CompositionGeometricClip? _viewportClip;
     public ConsoleView()
     {
         InitializeComponent();
@@ -30,10 +35,26 @@ public sealed partial class ConsoleView : UserControl, IDisposable
         protected override bool IsContentElementCore() => true;
     }
 
+    private void ConsoleViewport_SizeChanged(object sender, SizeChangedEventArgs e) => UpdateViewportClip();
+
+    private void UpdateViewportClip()
+    {
+        if (_closed || ConsoleViewport is null || ConsoleViewport.ActualWidth <= 0 || ConsoleViewport.ActualHeight <= 0) return;
+        // A rounded Border alone does not clip the browser's composition surface.
+        // Clip its host visual as well, keeping all four corners rounded on resize.
+        var visual = ElementCompositionPreview.GetElementVisual(ConsoleViewport);
+        _viewportGeometry ??= visual.Compositor.CreateRoundedRectangleGeometry();
+        _viewportClip ??= visual.Compositor.CreateGeometricClip(_viewportGeometry);
+        _viewportGeometry.Size = new Vector2((float)ConsoleViewport.ActualWidth, (float)ConsoleViewport.ActualHeight);
+        _viewportGeometry.CornerRadius = new Vector2((float)Math.Min(6, Math.Min(ConsoleViewport.ActualWidth, ConsoleViewport.ActualHeight) / 2));
+        visual.Clip = _viewportClip;
+    }
+
     private async void Root_Loaded(object sender, RoutedEventArgs e)
     {
         if (_initializing || _closed) return;
         _initializing = true;
+        UpdateViewportClip();
         if (_session is null) { ShowError("Select a machine to open its terminal."); return; }
         try
         {

@@ -5,9 +5,11 @@
     <Grid x:Name="Root" RequestedTheme="Dark" Loaded="Root_Loaded">
         <Grid.RowDefinitions><RowDefinition Height="Auto"/><RowDefinition Height="*"/></Grid.RowDefinitions>
         <InfoBar x:Name="ConsoleError" Severity="Error" Title="Console unavailable" IsClosable="False"/>
-        <Grid Grid.Row="1">
-            <WebView2 x:Name="ConsoleWebView" AutomationProperties.AutomationId="ConsoleBrowser"/>
-            <ProgressRing x:Name="LoadingRing" IsActive="True" HorizontalAlignment="Center" VerticalAlignment="Center"/>
-        </Grid>
+        <Border Grid.Row="1" Style="{StaticResource CardStyle}" Padding="12">
+            <Grid x:Name="ConsoleViewport" Background="Black" SizeChanged="ConsoleViewport_SizeChanged">
+                <WebView2 x:Name="ConsoleWebView" DefaultBackgroundColor="Black" AutomationProperties.AutomationId="ConsoleBrowser"/>
+                <ProgressRing x:Name="LoadingRing" IsActive="True" HorizontalAlignment="Center" VerticalAlignment="Center"/>
+            </Grid>
+        </Border>
     </Grid>
 </UserControl>

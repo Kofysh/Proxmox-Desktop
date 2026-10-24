@@ -87,6 +87,7 @@ def main():
                 # Like Proxmox, render CSRF state only after validating the
                 # first document request's authentication cookie.
                 return self.reply("""<!doctype html><title>Console transport fixture</title>
+<style>html,body{margin:0;background:#000;color:#ddd;font:13px Consolas,monospace}p{margin:8px}</style>
 <p id="result">Connecting</p><script>
 (async () => {
   if (!document.cookie.split(';').some(c => c.trim().startsWith('PVEAuthCookie=')))

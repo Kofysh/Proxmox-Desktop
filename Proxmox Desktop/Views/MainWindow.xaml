@@ -161,7 +161,7 @@
                         <NavigationViewItem AutomationProperties.AutomationId="MachineSummaryTab" Content="Details" Tag="Details"><NavigationViewItem.Icon><SymbolIcon Symbol="Document"/></NavigationViewItem.Icon></NavigationViewItem>
                     </NavigationView.MenuItems>
                     <Grid Padding="0,12,0,0">
-                        <Grid x:Name="ConsolePanel" RowSpacing="12">
+                        <Grid x:Name="ConsolePanel">
                             <Grid.RowDefinitions><RowDefinition Height="Auto"/><RowDefinition Height="*"/></Grid.RowDefinitions>
                             <InfoBar x:Name="MachineConsoleNotice" AutomationProperties.AutomationId="MachineConsoleNotice" IsClosable="False" Severity="Informational"/>
                             <ContentControl x:Name="ConsoleHost" Grid.Row="1" HorizontalContentAlignment="Stretch" VerticalContentAlignment="Stretch"/>

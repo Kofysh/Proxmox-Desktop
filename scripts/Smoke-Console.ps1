@@ -67,6 +67,19 @@ try {
         $embedded = Find-In $main 'EmbeddedConsole'
         if ($null -eq $embedded) { throw 'Console is not hosted in the main machine detail view.' }
         if ($embedded.Current.Name -ne 'Console') { throw 'The console exposes an implementation label.' }
+        # Save the published console appearance for review alongside the login capture.
+        try {
+            Add-Type -AssemblyName System.Drawing
+            $bounds = $main.Current.BoundingRectangle
+            $capturePath = [IO.Path]::GetFullPath("output/validation/console-$vmid.png")
+            $null = New-Item -ItemType Directory -Force -Path (Split-Path $capturePath)
+            $bitmap = New-Object System.Drawing.Bitmap([int]$bounds.Width, [int]$bounds.Height)
+            $graphics = [System.Drawing.Graphics]::FromImage($bitmap)
+            try {
+                $graphics.CopyFromScreen([int]$bounds.Left, [int]$bounds.Top, 0, 0, $bitmap.Size)
+                $bitmap.Save($capturePath, [System.Drawing.Imaging.ImageFormat]::Png)
+            } finally { $graphics.Dispose(); $bitmap.Dispose() }
+        } catch { Write-Warning "Console screenshot unavailable: $($_.Exception.Message)" }
         $summary = Find-In $main 'MachineSummaryTab'
         $summary.GetCurrentPattern([System.Windows.Automation.SelectionItemPattern]::Pattern).Select()
         $deadline = [DateTime]::UtcNow.AddSeconds(20)
