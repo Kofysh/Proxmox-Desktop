@@ -32,7 +32,12 @@ try {
     $ssl = Find-In $LoginWindow 'SkipSsl'
     $ssl.GetCurrentPattern([System.Windows.Automation.TogglePattern]::Pattern).Toggle()
     Set-Field 'Password' 'test-only'
+    $loadRealms = Find-In $LoginWindow 'LoadRealms'
+    $loadRealms.GetCurrentPattern([System.Windows.Automation.InvokePattern]::Pattern).Invoke()
     $connect = Find-In $LoginWindow 'Connect'
+    $deadline = [DateTime]::UtcNow.AddSeconds(20)
+    while (!$connect.Current.IsEnabled -and [DateTime]::UtcNow -lt $deadline) { Start-Sleep -Milliseconds 250 }
+    if (!$connect.Current.IsEnabled) { throw 'Connect remained disabled after loading the local test realm.' }
     $connect.GetCurrentPattern([System.Windows.Automation.InvokePattern]::Pattern).Invoke()
 
     foreach ($vmid in @(101, 102)) {

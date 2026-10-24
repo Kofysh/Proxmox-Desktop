@@ -82,7 +82,7 @@ try {
         & "$PSScriptRoot/Smoke-Console.ps1" -App $app -LoginWindow $window
     }
 } catch {
-    $failureMessage = $_.Exception.Message
+    $failureMessage = $_.Exception.Message + "`n" + $_.ScriptStackTrace
     if (Test-Path -LiteralPath $startupLog) { $failureMessage += "`n" + (Get-Content -LiteralPath $startupLog -Raw) }
     $diagnostic = $failureMessage.Replace('%', '%25').Replace("`r", '%0D').Replace("`n", '%0A')
     Write-Output "::error title=Native WinUI smoke test::$diagnostic"

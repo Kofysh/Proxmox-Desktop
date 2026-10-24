@@ -56,7 +56,9 @@ public sealed partial class ConsoleWindow : Window
             core.NewWindowRequested += (_, args) => args.Handled = true;
             core.NavigationCompleted += (_, args) =>
             {
-                if (!_closed && !args.IsSuccess)
+                if (_closed) return;
+                if (args.IsSuccess) ConsoleError.IsOpen = false;
+                else
                     ShowError("The console page could not load. Check the server connection and certificate settings, then reopen the console.");
             };
             var cookie = core.CookieManager.CreateCookie("PVEAuthCookie", _session.AuthCookieValue,
