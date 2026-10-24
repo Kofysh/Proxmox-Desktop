@@ -6,6 +6,8 @@ $ErrorActionPreference = 'Stop'
 Add-Type -AssemblyName UIAutomationClient
 Add-Type -AssemblyName UIAutomationTypes
 $path = (Resolve-Path -LiteralPath $ExecutablePath).Path
+$startupLog = Join-Path ([IO.Path]::GetTempPath()) ("proxmox-startup-" + [Guid]::NewGuid().ToString('N') + '.log')
+$env:PROXMOX_STARTUP_LOG = $startupLog
 $app = Start-Process -FilePath $path -WorkingDirectory (Split-Path $path) -PassThru
 try {
     $deadline = [DateTime]::UtcNow.AddSeconds(45)
@@ -61,10 +63,13 @@ try {
     } catch { Write-Warning "Screenshot capture unavailable: $($_.Exception.Message)" }
     Write-Host 'Native WinUI startup, login controls, button bounds and token mode passed.'
 } catch {
-    $diagnostic = $_.Exception.Message.Replace('%', '%25').Replace("`r", '%0D').Replace("`n", '%0A')
+    $failureMessage = $_.Exception.Message
+    if (Test-Path -LiteralPath $startupLog) { $failureMessage += "`n" + (Get-Content -LiteralPath $startupLog -Raw) }
+    $diagnostic = $failureMessage.Replace('%', '%25').Replace("`r", '%0D').Replace("`n", '%0A')
     Write-Output "::error title=Native WinUI smoke test::$diagnostic"
     throw
 } finally {
+    Remove-Item Env:PROXMOX_STARTUP_LOG -ErrorAction SilentlyContinue
     if (!$app.HasExited) {
         $null = $app.CloseMainWindow()
         if (!$app.WaitForExit(5000)) { Stop-Process -Id $app.Id -Force }

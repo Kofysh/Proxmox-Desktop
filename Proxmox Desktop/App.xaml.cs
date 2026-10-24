@@ -7,9 +7,27 @@ namespace ProxmoxDesktop;
 public partial class App : Application
 {
     private static readonly HashSet<Window> Windows = [];
-    public App() => InitializeComponent();
+    public App()
+    {
+        UnhandledException += (_, args) => RecordStartupFailure(args.Exception, args.Message);
+        try { InitializeComponent(); }
+        catch (Exception ex) { RecordStartupFailure(ex); throw; }
+    }
 
-    protected override void OnLaunched(LaunchActivatedEventArgs args) => OpenLogin();
+    protected override void OnLaunched(LaunchActivatedEventArgs args)
+    {
+        try { OpenLogin(); }
+        catch (Exception ex) { RecordStartupFailure(ex); throw; }
+    }
+
+    // Only enabled by the isolated CI smoke test. No credentials are submitted in that test.
+    private static void RecordStartupFailure(Exception exception, string? nativeMessage = null)
+    {
+        var path = Environment.GetEnvironmentVariable("PROXMOX_STARTUP_LOG");
+        if (string.IsNullOrWhiteSpace(path)) return;
+        try { System.IO.File.AppendAllText(path, $"{nativeMessage}\n{exception}\n"); }
+        catch { }
+    }
 
     public static void Track(Window window)
     {
