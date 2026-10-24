@@ -24,8 +24,8 @@ The project is built with **.NET 10**, **WinUI 3**, **Windows App SDK**, **MVVM*
 - Native Proxmox VE authentication with password, TOTP and API tokens.
 - Server endpoint validation before credentials are submitted.
 - VM and LXC overview with status, node, VMID and resource information.
-- Quick power actions: start, stop, restart, suspend, resume and reset.
-- Integrated xterm.js terminals through WebView2.
+- Power actions for individual machines or a multiple selection.
+- Live consoles integrated directly into the machine view.
 - Embedded web consoles use a password-authenticated Proxmox session. API-token connections support API operations but must reconnect with a username, password and realm to use these consoles.
 - Click a VM or LXC to open its details and live console inside the main window.
 - Activity logging and visible connection diagnostics.
@@ -47,9 +47,40 @@ not accept power actions through the dashboard.
 
 The local activity panel records refresh failures and submitted power requests.
 A failed inventory request retains the last known machines and displays an
-outdated-data warning. Nodes, Storage, Network, Backups and Users navigation
-are disabled until their dedicated views are implemented. The activity log is
-local to this session; it is not the Proxmox task history.
+outdated-data warning. The activity log is local to the current session.
+
+Select machines to start, shut down, restart or force stop several guests.
+A single confirmation lists all targets. The result for each machine distinguishes
+submitted requests, skipped machines, permission failures and cancelled requests.
+Locked guests and incompatible power states are skipped. Cancel remaining stops
+further submissions; already submitted tasks continue on Proxmox.
+
+The Details tab shows CPU and memory history recorded by Proxmox, with periods
+from one hour to one year. Missing samples remain gaps. Availability depends on
+recorded data and the account's permissions.
+
+The administration pages include:
+
+| Page | Available operations |
+| --- | --- |
+| Nodes | Node health, CPU, memory and uptime |
+| Storage | Node usage, add directory storage, edit content/node restrictions, enable/disable and remove storage configuration |
+| Network | Inspect interfaces; create, edit and remove Linux bridges; apply or revert pending changes |
+| Backups | Browse backup volumes, start a backup with mode/compression options, delete a backup |
+| Users and permissions | Create, edit and remove users, groups and custom roles; assign and revoke user/group ACL entries |
+| Tasks | Recent node tasks, execution status, exit status and log |
+
+Network changes are staged. Applying or reverting changes is a separate,
+confirmed operation covering all pending changes on that node. Dynamically
+addressed bridges and other interface types remain available for inspection;
+use Proxmox for their configuration. Storage creation supports directory storage;
+existing storage types expose common content and node settings. Removing a
+storage configuration does not delete its disk data. Backup restoration and
+advanced storage plugins are outside this completed roadmap's administration scope.
+
+Long-running operations are shown as submitted, and their completion can be
+checked in Tasks. Destructive actions require confirmation. Proxmox enforces the
+connected account's permissions; rejected requests appear as errors.
 
 ## Download and installation
 
@@ -206,11 +237,11 @@ Proxmox Desktop/
 - [x] VM and LXC overview
 - [x] Search, filtering and sorting foundations
 - [x] Power management actions
-- [x] xterm.js consoles integrated into machine details
+- [x] Live consoles integrated into machine details
 - [x] Windows installer
-- [ ] Bulk actions across multiple machines
-- [ ] Historical resource charts
-- [ ] Expanded storage, network and user administration
+- [x] Bulk actions across multiple machines
+- [x] Historical resource charts
+- [x] Expanded storage, network and user administration
 
 ## Contributing
 

@@ -18,7 +18,7 @@ public sealed partial class ApiClient : IApiClient
     private const string Sentinel403 = "__403__";
     private const int    RetryCount  = 2;
     private const string ClientUserAgent =
-        "ProxmoxDesktop/3.1.0 (Windows; WinUI 3; .NET 10; win-x64)";
+        "ProxmoxDesktop/3.2.0 (Windows; WinUI 3; .NET 10; win-x64)";
 
     private readonly HttpClient         _http;
     private readonly bool _skipSslVerification;
@@ -227,15 +227,14 @@ public sealed partial class ApiClient : IApiClient
         var data = new Dictionary<string, string>();
         if (hibernate && action == "suspend") data["todisk"] = "1";
 
-        var raw = await PostAsync(
-            $"nodes/{machine.NodeName}/{type}/{machine.Vmid}/status/{action}", data, ct);
-
-        return raw switch
+        try
         {
-            null          => PowerResult.Error,
-            Sentinel403   => PowerResult.Forbidden,
-            _             => PowerResult.Ok
-        };
+            await ChangeResourceAsync(HttpMethod.Post,
+                $"nodes/{Segment(machine.NodeName)}/{type}/{machine.Vmid}/status/{Segment(action)}", data, ct);
+            return PowerResult.Ok;
+        }
+        catch (UnauthorizedAccessException) { return PowerResult.Forbidden; }
+        catch (HttpRequestException) { return PowerResult.Error; }
     }
 
     public Task<ConsoleSession> CreateConsoleSessionAsync(

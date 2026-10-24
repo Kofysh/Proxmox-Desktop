@@ -18,17 +18,20 @@
                 <NavigationViewItem Content="Containers" Tag="Containers"><NavigationViewItem.Icon><SymbolIcon Symbol="AllApps"/></NavigationViewItem.Icon></NavigationViewItem>
                 <NavigationViewItem Content="Activity" Tag="Activity"><NavigationViewItem.Icon><SymbolIcon Symbol="List"/></NavigationViewItem.Icon></NavigationViewItem>
                 <NavigationViewItemSeparator/>
-                <NavigationViewItem Content="Nodes" IsEnabled="False" ToolTipService.ToolTip="Not implemented yet"><NavigationViewItem.Icon><SymbolIcon Symbol="Library"/></NavigationViewItem.Icon></NavigationViewItem>
-                <NavigationViewItem Content="Storage" IsEnabled="False" ToolTipService.ToolTip="Not implemented yet"><NavigationViewItem.Icon><SymbolIcon Symbol="Save"/></NavigationViewItem.Icon></NavigationViewItem>
-                <NavigationViewItem Content="Network" IsEnabled="False" ToolTipService.ToolTip="Not implemented yet"><NavigationViewItem.Icon><SymbolIcon Symbol="World"/></NavigationViewItem.Icon></NavigationViewItem>
-                <NavigationViewItem Content="Backups" IsEnabled="False" ToolTipService.ToolTip="Not implemented yet"><NavigationViewItem.Icon><SymbolIcon Symbol="Download"/></NavigationViewItem.Icon></NavigationViewItem>
-                <NavigationViewItem Content="Users and permissions" IsEnabled="False" ToolTipService.ToolTip="Not implemented yet"><NavigationViewItem.Icon><SymbolIcon Symbol="People"/></NavigationViewItem.Icon></NavigationViewItem>
+                <NavigationViewItem Content="Nodes" Tag="Nodes" AutomationProperties.AutomationId="NavigateNodes"><NavigationViewItem.Icon><SymbolIcon Symbol="Library"/></NavigationViewItem.Icon></NavigationViewItem>
+                <NavigationViewItem Content="Storage" Tag="Storage" AutomationProperties.AutomationId="NavigateStorage"><NavigationViewItem.Icon><SymbolIcon Symbol="Save"/></NavigationViewItem.Icon></NavigationViewItem>
+                <NavigationViewItem Content="Network" Tag="Network" AutomationProperties.AutomationId="NavigateNetwork"><NavigationViewItem.Icon><SymbolIcon Symbol="World"/></NavigationViewItem.Icon></NavigationViewItem>
+                <NavigationViewItem Content="Backups" Tag="Backups" AutomationProperties.AutomationId="NavigateBackups"><NavigationViewItem.Icon><SymbolIcon Symbol="Download"/></NavigationViewItem.Icon></NavigationViewItem>
+                <NavigationViewItem Content="Users and permissions" Tag="Users" AutomationProperties.AutomationId="NavigateUsers"><NavigationViewItem.Icon><SymbolIcon Symbol="People"/></NavigationViewItem.Icon></NavigationViewItem>
+                <NavigationViewItem Content="Tasks" Tag="Tasks" AutomationProperties.AutomationId="NavigateTasks"><NavigationViewItem.Icon><SymbolIcon Symbol="List"/></NavigationViewItem.Icon></NavigationViewItem>
             </NavigationView.MenuItems>
             <NavigationView.FooterMenuItems>
                 <NavigationViewItem Content="Add server" Tag="Add server" SelectsOnInvoked="False" Tapped="AddServer_Tapped"><NavigationViewItem.Icon><SymbolIcon Symbol="Add"/></NavigationViewItem.Icon></NavigationViewItem>
                 <NavigationViewItem Content="Sign out" Tag="Sign out" SelectsOnInvoked="False" Tapped="SignOut_Tapped"><NavigationViewItem.Icon><SymbolIcon Symbol="Back"/></NavigationViewItem.Icon></NavigationViewItem>
             </NavigationView.FooterMenuItems>
             <Grid>
+            <ContentControl x:Name="AdministrationHost" Visibility="Collapsed" HorizontalContentAlignment="Stretch" VerticalContentAlignment="Stretch"/>
+            <Grid x:Name="MachineWorkspace">
             <Grid x:Name="Dashboard" Padding="24,16,24,20" RowSpacing="18" Visibility="{Binding IsMachineOpen, Converter={StaticResource BoolVisibility}, ConverterParameter=Invert}">
                 <Grid.RowDefinitions><RowDefinition Height="Auto"/><RowDefinition Height="Auto"/><RowDefinition Height="Auto"/><RowDefinition Height="*"/><RowDefinition Height="Auto"/></Grid.RowDefinitions>
                 <Grid ColumnSpacing="16">
@@ -178,6 +181,7 @@
                         </ScrollViewer>
                     </Grid>
                 </NavigationView>
+            </Grid>
             </Grid>
             </Grid>
         </NavigationView>

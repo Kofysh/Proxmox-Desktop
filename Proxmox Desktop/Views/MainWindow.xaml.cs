@@ -17,6 +17,7 @@ public sealed partial class MainWindow : Window
     private ConsoleView? _consoleView;
     private MachineData? _displayedMachine;
     private HistoryView? _historyView;
+    private AdministrationView? _administrationView;
 
     public MainWindow(ApiClient api)
     {
@@ -48,7 +49,7 @@ public sealed partial class MainWindow : Window
         {
             if (args.PropertyName == nameof(MainViewModel.SelectedMachine)) UpdateMachineDetails();
         };
-        Closed += (_, _) => { _closed = true; CloseConsole(); CloseHistory(); _vm.Dispose(); };
+        Closed += (_, _) => { _closed = true; CloseConsole(); CloseHistory(); _administrationView?.Dispose(); _vm.Dispose(); };
     }
 
     private async Task<bool> ShowDialogAsync(string title, string message, bool confirm = false)
@@ -74,11 +75,38 @@ public sealed partial class MainWindow : Window
 
     private async void Root_Loaded(object sender, RoutedEventArgs e) => await _vm.RefreshAsync();
 
+    private async Task<ContentDialogResult> ShowAdministrationDialogAsync(ContentDialog dialog)
+    {
+        await _dialogGate.WaitAsync();
+        try
+        {
+            if (_closed || Root.XamlRoot is null) return ContentDialogResult.None;
+            dialog.XamlRoot = Root.XamlRoot;
+            dialog.RequestedTheme = ElementTheme.Dark;
+            return await dialog.ShowAsync();
+        }
+        finally { _dialogGate.Release(); }
+    }
+
     private void Navigation_SelectionChanged(NavigationView sender, NavigationViewSelectionChangedEventArgs args)
     {
         if (_vm is null || SectionTitle is null || args.SelectedItem is not NavigationViewItem item) return;
         var section = item.Tag?.ToString() ?? "Overview";
         _vm.CloseMachine();
+        _administrationView?.Dispose();
+        _administrationView = null;
+        AdministrationHost.Content = null;
+        if (Enum.TryParse<AdminSection>(section, out var admin))
+        {
+            MachineWorkspace.Visibility = Visibility.Collapsed;
+            AdministrationHost.Visibility = Visibility.Visible;
+            _administrationView = new AdministrationView();
+            _administrationView.Configure(_vm.Connections, admin, () => _vm.Machines.ToArray(), ShowAdministrationDialogAsync, _vm.Activity);
+            AdministrationHost.Content = _administrationView;
+            return;
+        }
+        MachineWorkspace.Visibility = Visibility.Visible;
+        AdministrationHost.Visibility = Visibility.Collapsed;
         SectionTitle.Text = section;
         _vm.TypeFilterIndex = section == "Virtual machines" ? 1 : section == "Containers" ? 2 : 0;
         _vm.IsActivityPanelOpen = section == "Activity";

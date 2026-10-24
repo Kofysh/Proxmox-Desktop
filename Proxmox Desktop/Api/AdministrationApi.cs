@@ -9,6 +9,16 @@ public sealed partial class ApiClient
 {
     public static string Segment(string value) => Uri.EscapeDataString(value);
 
+    public async Task<Dictionary<string, JsonElement>> GetResourceAsync(string path, CancellationToken ct = default)
+    {
+        var body = await GetAsync(path, ct);
+        if (body == Sentinel403) throw new UnauthorizedAccessException("Permission denied. Your account cannot read this resource.");
+        using var document = JsonDocument.Parse(body);
+        if (!document.RootElement.TryGetProperty("data", out var data) || data.ValueKind != JsonValueKind.Object)
+            throw new InvalidOperationException("The server returned an invalid resource.");
+        return data.EnumerateObject().ToDictionary(p => p.Name, p => p.Value.Clone());
+    }
+
     // Mutations are deliberately sent once. Retrying a timed-out POST can duplicate a job.
     public async Task<JsonElement> ChangeResourceAsync(HttpMethod method, string path,
         IReadOnlyDictionary<string, string>? values = null, CancellationToken ct = default)

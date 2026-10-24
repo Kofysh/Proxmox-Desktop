@@ -23,5 +23,6 @@
     <Compile Include="../../Proxmox Desktop/Config/*.cs" Link="Config/%(Filename)%(Extension)" />
     <Compile Include="../../Proxmox Desktop/Services/MachineQuery.cs" Link="MachineQuery.cs" />
     <Compile Include="../../Proxmox Desktop/Services/BulkPowerService.cs" Link="BulkPowerService.cs" />
+    <Compile Include="../../Proxmox Desktop/Services/AdministrationService.cs" Link="AdministrationService.cs" />
   </ItemGroup>
 </Project>

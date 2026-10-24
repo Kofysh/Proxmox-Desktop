@@ -64,7 +64,18 @@ try {
         if (!$state -or $state.confirmed -notcontains $vmid -or $state.websockets -notcontains $vmid) {
             throw "Authenticated WebView2 document/API/WebSocket flow did not complete for $vmid. State: $(if ($state) { $state | ConvertTo-Json -Compress })"
         }
-        if ($null -eq (Find-In $main 'EmbeddedConsole')) { throw 'Console is not hosted in the main machine detail view.' }
+        $embedded = Find-In $main 'EmbeddedConsole'
+        if ($null -eq $embedded) { throw 'Console is not hosted in the main machine detail view.' }
+        if ($embedded.Current.Name -ne 'Console') { throw 'The console exposes an implementation label.' }
+        $summary = Find-In $main 'MachineSummaryTab'
+        $summary.GetCurrentPattern([System.Windows.Automation.SelectionItemPattern]::Pattern).Select()
+        $deadline = [DateTime]::UtcNow.AddSeconds(20)
+        do {
+            Start-Sleep -Milliseconds 200
+            $state = Get-Content $statePath -Raw | ConvertFrom-Json
+        } while ($state.history -notcontains $vmid -and [DateTime]::UtcNow -lt $deadline)
+        if ($state.history -notcontains $vmid) { throw "The details view did not request recorded history for $vmid." }
+        if ($null -eq (Find-In $main 'ResourceHistoryChart')) { throw 'Resource history chart was not mounted in the details view.' }
         $visible = @($windows | Where-Object { $_.Current.ControlType -eq [System.Windows.Automation.ControlType]::Window -and !$_.Current.IsOffscreen })
         if ($visible.Count -ne 1) { throw 'Opening a machine created a separate console window.' }
 
@@ -73,10 +84,44 @@ try {
         Start-Sleep -Milliseconds 300
         if ($null -ne (Find-In $main 'EmbeddedConsole')) { throw 'Returning to the list did not close the console control.' }
     }
+    function Select-Page([string]$id, [string]$expectedPath) {
+        $nav = Find-In $main $id
+        if (!$nav -or !$nav.Current.IsEnabled) { throw "Administration navigation $id is unavailable." }
+        $nav.GetCurrentPattern([System.Windows.Automation.SelectionItemPattern]::Pattern).Select()
+        $deadline = [DateTime]::UtcNow.AddSeconds(25)
+        do {
+            Start-Sleep -Milliseconds 200
+            $state = Get-Content $statePath -Raw | ConvertFrom-Json
+            $count = Find-In $main 'AdminCount'
+        } while ((!$count -or $count.Current.Name -notmatch '^\d+ resource' -or $state.resources -notcontains $expectedPath) -and [DateTime]::UtcNow -lt $deadline)
+        if (!$count -or $count.Current.Name -notmatch '^\d+ resource') { throw "Administration page $id did not display its resources." }
+        if ($state.resources -notcontains $expectedPath) { throw "Administration page $id did not request the expected Proxmox endpoint." }
+    }
+    Select-Page 'NavigateNodes' 'nodes'
+    Select-Page 'NavigateNetwork' '/api2/json/nodes/pve/network'
+    Select-Page 'NavigateBackups' '/api2/json/nodes/pve/storage/local/content'
+    Select-Page 'NavigateUsers' '/api2/json/access/users'
+    Select-Page 'NavigateTasks' '/api2/json/nodes/pve/tasks'
+    Select-Page 'NavigateStorage' '/api2/json/storage'
+    $create = Find-In $main 'AdminCreate'
+    $create.GetCurrentPattern([System.Windows.Automation.InvokePattern]::Pattern).Invoke()
+    $deadline = [DateTime]::UtcNow.AddSeconds(10)
+    do { Start-Sleep -Milliseconds 200; $storageId = Find-In $main 'AdminField-storage' } while (!$storageId -and [DateTime]::UtcNow -lt $deadline)
+    if (!$storageId) { throw 'The native storage creation dialog did not open.' }
+    $storageId.GetCurrentPattern([System.Windows.Automation.ValuePattern]::Pattern).SetValue('smoke-storage')
+    $directory = Find-In $main 'AdminField-path'
+    $directory.GetCurrentPattern([System.Windows.Automation.ValuePattern]::Pattern).SetValue('/test-only')
+    $save = Find-In $main 'PrimaryButton'
+    if (!$save) { throw 'The native storage dialog Save button was not found.' }
+    $save.GetCurrentPattern([System.Windows.Automation.InvokePattern]::Pattern).Invoke()
+    $deadline = [DateTime]::UtcNow.AddSeconds(20)
+    do { Start-Sleep -Milliseconds 200; $state = Get-Content $statePath -Raw | ConvertFrom-Json } while ($state.changes -notcontains 'create-storage' -and [DateTime]::UtcNow -lt $deadline)
+    if ($state.changes -notcontains 'create-storage') { throw 'The native storage form did not submit the authenticated change.' }
+    if ($state.failures.Count -gt 0) { throw ($state.failures -join '; ') }
     $destination = Join-Path (Get-Location) 'output/validation/console-transport.json'
     $null = New-Item -ItemType Directory -Force -Path (Split-Path $destination)
     Copy-Item -LiteralPath $statePath -Destination $destination
-    Write-Host 'Published WinUI app: in-window VM/LXC xterm.js consoles, authenticated WebSockets and return to the list passed.'
+    Write-Host 'Published WinUI app: embedded VM/LXC consoles, resource history, administration pages and native storage creation passed against the loopback fixture.'
 } finally {
     if (!$fixture.HasExited) { Stop-Process -Id $fixture.Id -Force }
     Remove-Item -LiteralPath $fixtureDirectory -Recurse -Force

@@ -1,6 +1,7 @@
 using Microsoft.UI;
 using Microsoft.UI.Xaml;
 using Microsoft.UI.Xaml.Controls;
+using Microsoft.UI.Xaml.Automation.Peers;
 using Microsoft.UI.Xaml.Media;
 using Microsoft.UI.Xaml.Shapes;
 using ProxmoxDesktop.Api;
@@ -17,6 +18,14 @@ public sealed partial class HistoryView : UserControl, IDisposable
     private IReadOnlyList<ResourceSample> _samples = [];
     private bool _disposed;
     public HistoryView() { InitializeComponent(); }
+    protected override AutomationPeer OnCreateAutomationPeer() => new HistoryAutomationPeer(this);
+    private sealed class HistoryAutomationPeer(HistoryView owner) : FrameworkElementAutomationPeer(owner)
+    {
+        protected override string GetClassNameCore() => nameof(HistoryView);
+        protected override AutomationControlType GetAutomationControlTypeCore() => AutomationControlType.Pane;
+        protected override bool IsControlElementCore() => true;
+        protected override bool IsContentElementCore() => true;
+    }
     public HistoryView(ApiClient api, MachineData machine) : this() { _api = api; _machine = machine; Loaded += async (_, _) => await LoadAsync(); }
     private async void Period_SelectionChanged(object sender, SelectionChangedEventArgs e) { if (_api is not null) await LoadAsync(); }
     private async Task LoadAsync()
@@ -41,14 +50,14 @@ public sealed partial class HistoryView : UserControl, IDisposable
             Draw();
         }
         catch (OperationCanceledException) { }
-        catch (Exception ex) when (!request.IsCancellationRequested && !_disposed)
-        { Notice.Message = ex.Message; Notice.Severity = InfoBarSeverity.Error; Notice.IsOpen = true; }
+        catch (Exception ex)
+        { if (!request.IsCancellationRequested && !_disposed) { Notice.Message = ex.Message; Notice.Severity = InfoBarSeverity.Error; Notice.IsOpen = true; } }
         finally { if (ReferenceEquals(_request, request)) { _request = null; if (!_disposed) Loading.Visibility = Visibility.Collapsed; } }
     }
     private void Chart_SizeChanged(object sender, SizeChangedEventArgs e) => Draw();
     private void Draw()
     {
-        if (Chart is null) return;
+        if (Chart is null || FromLabel is null || ToLabel is null) return;
         Chart.Children.Clear();
         FromLabel.Text = _samples.Count == 0 ? "" : _samples[0].Time.ToLocalTime().ToString("g");
         ToLabel.Text = _samples.Count == 0 ? "" : _samples[^1].Time.ToLocalTime().ToString("g");

@@ -142,7 +142,6 @@ jobs:
           - Windows 10 version 1809 (build 17763) or Windows 11, 64-bit.
           - Network access to the Proxmox VE API.
           - WebView2 Runtime for integrated web consoles.
-          - Virt-Viewer and UsbDk for SPICE consoles.
 
           ## Security
 

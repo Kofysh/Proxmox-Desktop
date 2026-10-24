@@ -19,7 +19,7 @@ from urllib.parse import parse_qs, unquote, urlsplit
 
 TICKET = "PVE:smoke@pam:123::test+/="
 CSRF = "test-csrf"
-state = {"pages": [], "websockets": [], "confirmed": [], "failures": []}
+state = {"pages": [], "websockets": [], "confirmed": [], "failures": [], "resources": [], "history": [], "changes": []}
 lock = threading.Lock()
 
 
@@ -41,6 +41,9 @@ def main():
             temporary = directory / "state.tmp"
             temporary.write_text(json.dumps(state), encoding="utf-8")
             temporary.replace(directory / "state.json")
+
+    storages = [{"storage": "local", "type": "dir", "path": "/var/lib/vz", "content": "images,rootdir,iso,backup", "digest": "fixture"}]
+    task = "UPID:pve:00000001:00000001:00000001:vzdump:102:smoke@pam:"
 
     class Handler(BaseHTTPRequestHandler):
         protocol_version = "HTTP/1.1"
@@ -117,7 +120,29 @@ def main():
                 self.close_connection = True
                 return
             if uri.path.endswith("/nodes"):
-                return self.reply([{"node": "pve"}])
+                record("resources", "nodes")
+                return self.reply([{"node": "pve", "status": "online", "cpu": 0.1, "mem": 1073741824, "maxmem": 4294967296}])
+            if uri.path.endswith("/rrddata"):
+                vmid = int(uri.path.split("/")[-2])
+                record("history", vmid)
+                return self.reply([{"time": 1700000000 + i * 60, "cpu": i / 100, "mem": 512, "maxmem": 1024} for i in range(10)])
+            resources = {
+                "/api2/json/storage": storages,
+                "/api2/json/nodes/pve/storage": [{"storage": "local", "content": "backup,iso,images,rootdir", "active": 1, "enabled": 1, "used": 1073741824, "total": 4294967296}],
+                "/api2/json/nodes/pve/network": [{"iface": "vmbr0", "type": "bridge", "address": "192.168.1.2", "netmask": "255.255.255.0", "gateway": "192.168.1.1", "active": 1, "autostart": 1}],
+                "/api2/json/nodes/pve/storage/local/content": [{"volid": "local:backup/vzdump-lxc-102.tar.zst", "vmid": 102, "size": 1048576, "format": "tar.zst"}],
+                "/api2/json/access/users": [{"userid": "smoke@pam", "enable": 1, "firstname": "Smoke"}],
+                "/api2/json/access/groups": [{"groupid": "operators", "comment": "Test group"}],
+                "/api2/json/access/roles": [{"roleid": "PVEAuditor", "privs": "Sys.Audit"}],
+                "/api2/json/access/acl": [{"path": "/", "type": "user", "ugid": "smoke@pam", "roleid": "PVEAuditor", "propagate": 1}],
+                "/api2/json/nodes/pve/tasks": [{"upid": task, "type": "vzdump", "id": "102", "user": "smoke@pam", "status": "OK"}],
+                "/api2/json/nodes/pve/tasks/" + task + "/status": {"status": "stopped", "exitstatus": "OK"},
+                "/api2/json/nodes/pve/tasks/" + task + "/log": [{"n": 1, "t": "TASK OK"}],
+            }
+            decoded = unquote(uri.path)
+            if decoded in resources:
+                record("resources", decoded)
+                return self.reply(resources[decoded])
             if uri.path.endswith("/qemu"):
                 return self.reply([{"vmid": 101, "name": "smoke-vm", "status": "running"}])
             if uri.path.endswith("/lxc"):
@@ -141,6 +166,13 @@ def main():
                 return self.reply({"port": 5900, "ticket": "test-vnc"})
             if uri.path == "/confirmed":
                 record("confirmed", int(parse_qs(uri.query)["vmid"][0]))
+                return self.reply(None)
+            if uri.path == "/api2/json/storage":
+                form = {key: values[0] for key, values in parse_qs(body).items()}
+                if form.get("storage") != "smoke-storage" or form.get("type") != "dir":
+                    return self.reply(None, 400)
+                storages.append(form)
+                record("changes", "create-storage")
                 return self.reply(None)
             self.reply(None, 404)
 
