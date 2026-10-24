@@ -12,7 +12,9 @@ public partial class MainViewModel : ObservableObject, IDisposable
 {
     private readonly PeriodicTimer  _refreshTimer;
     private readonly PeriodicTimer  _ticketTimer;
-    private CancellationTokenSource _cts = new();
+    private readonly CancellationTokenSource _cts = new();
+    private readonly SemaphoreSlim _refreshGate = new(1, 1);
+    private bool _disposed;
     private Dictionary<string, string> _previousStatuses = [];
 
     /// <summary>One entry per connected Proxmox cluster.</summary>
@@ -24,6 +26,9 @@ public partial class MainViewModel : ObservableObject, IDisposable
     [ObservableProperty] private ObservableCollection<NodeGroup>   groupedMachines  = [];
     [ObservableProperty] private ObservableCollection<MachineData> filteredMachines = [];
     [ObservableProperty] private ObservableCollection<string>      nodeList         = [];
+    [ObservableProperty] private int typeFilterIndex;
+    [ObservableProperty] private int statusFilterIndex;
+    [ObservableProperty] private string refreshSummary = "Not refreshed yet";
     [ObservableProperty] private bool    isLoading;
     [ObservableProperty] private bool    isEmpty;
     [ObservableProperty] private string  searchQuery      = string.Empty;
@@ -43,6 +48,8 @@ public partial class MainViewModel : ObservableObject, IDisposable
     [ObservableProperty] private int vmCount;
     [ObservableProperty] private int lxcCount;
 
+    partial void OnTypeFilterIndexChanged(int value) => ApplyFilter();
+    partial void OnStatusFilterIndexChanged(int value) => ApplyFilter();
     partial void OnSearchQueryChanged(string value)   => ApplyFilter();
     partial void OnIsGroupedByNodeChanged(bool value) => ApplyFilter();
     partial void OnIsListViewChanged(bool value)      => ApplyFilter();
@@ -59,88 +66,123 @@ public partial class MainViewModel : ObservableObject, IDisposable
         var seconds = refreshSeconds < 10 ? 10 : refreshSeconds;
         _refreshTimer = new PeriodicTimer(TimeSpan.FromSeconds(seconds));
         _ticketTimer  = new PeriodicTimer(TimeSpan.FromMinutes(90));
-        _ = Task.Run(async () => { while (await _refreshTimer.WaitForNextTickAsync(_cts.Token)) await RefreshAsync(_cts.Token); });
-        _ = Task.Run(async () => { while (await _ticketTimer .WaitForNextTickAsync(_cts.Token)) await RenewAllTicketsAsync(_cts.Token); });
+        _ = RunTimerAsync(_refreshTimer, RefreshAsync);
+        _ = RunTimerAsync(_ticketTimer, RenewAllTicketsAsync);
+    }
+
+    private async Task RunTimerAsync(PeriodicTimer timer, Func<CancellationToken, Task> tick)
+    {
+        try
+        {
+            while (await timer.WaitForNextTickAsync(_cts.Token)) await tick(_cts.Token);
+        }
+        catch (OperationCanceledException) when (_cts.IsCancellationRequested) { }
     }
 
     private async Task RenewAllTicketsAsync(CancellationToken ct)
     {
-        foreach (var c in Connections.ToList())
+        foreach (var c in await OnUiAsync(() => Connections.ToList()))
             try { await c.Api.RenewTicketAsync(ct); } catch { /* surfaced on next call */ }
     }
 
     [RelayCommand]
     public async Task RefreshAsync(CancellationToken ct = default)
     {
-        IsLoading = true; StatusMessage = null;
+        if (_disposed || !await _refreshGate.WaitAsync(0, ct)) return;
+        using var linked = CancellationTokenSource.CreateLinkedTokenSource(ct, _cts.Token);
+        ct = linked.Token;
+        RunOnUi(() => { IsLoading = true; StatusMessage = null; });
         try
         {
-            var conns = Connections.ToList();
-            var tasks = conns.Select(async c =>
+            var conns = await OnUiAsync(() => Connections.ToList());
+            var previous = await OnUiAsync(() => Machines.ToList());
+            var results = await Task.WhenAll(conns.Select(async c =>
             {
                 try
                 {
                     var ms = await c.Api.GetAllMachinesAsync(ct);
-                    return ms.Select(m => m with { ServerName = c.Name }).ToList();
+                    return (Connection: c, Machines: ms.Select(m => m with { ServerName = c.Name }).ToList(), Failed: false);
                 }
                 catch (OperationCanceledException) { throw; }
-                catch (Exception ex) { Activity.Error($"{c.Name}: refresh failed", ex.Message); return new List<MachineData>(); }
-            });
-            var all = (await Task.WhenAll(tasks)).SelectMany(x => x).ToList();
-
-            if (_previousStatuses.Count > 0)
-                foreach (var m in all)
+                catch (Exception ex)
                 {
-                    var key = $"{m.ServerName}:{m.Vmid}";
+                    Activity.Error($"{c.Name}: refresh failed", ex.Message);
+                    return (Connection: c, Machines: previous.Where(m => m.ServerName == c.Name).ToList(), Failed: true);
+                }
+            }));
+            ct.ThrowIfCancellationRequested();
+            RunOnUi(() =>
+            {
+                if (_disposed) return;
+                // Ignore results from connections removed while requests were in flight.
+                var active = results.Where(r => Connections.Contains(r.Connection)).ToList();
+                var all = active.SelectMany(r => r.Machines).ToList();
+                foreach (var m in active.Where(r => !r.Failed).SelectMany(r => r.Machines))
+                {
+                    var key = $"{m.ServerName}:{m.Type}:{m.Vmid}";
                     if (_previousStatuses.TryGetValue(key, out var prev) && prev != m.Status)
                     {
                         NotificationService.NotifyStateChange(m.Name, m.Vmid, prev, m.Status);
                         Activity.Info($"{m.Name}: {prev} → {m.Status}", $"{m.ServerName} · {m.NodeName} · VMID {m.Vmid}");
                     }
                 }
-            _previousStatuses = all.ToDictionary(m => $"{m.ServerName}:{m.Vmid}", m => m.Status);
-
-            RunOnUi(() =>
-            {
-                Machines.Clear();
-                foreach (var m in all) Machines.Add(m);
-
-                foreach (var c in Connections)
-                    c.MachineCount = all.Count(m => m.ServerName == c.Name);
-
-                TotalCount   = all.Count;
+                _previousStatuses = all.GroupBy(m => $"{m.ServerName}:{m.Type}:{m.Vmid}")
+                    .ToDictionary(g => g.Key, g => g.First().Status);
+                Machines = new ObservableCollection<MachineData>(all);
+                foreach (var c in Connections) c.MachineCount = all.Count(m => m.ServerName == c.Name);
+                TotalCount = all.Count;
                 RunningCount = all.Count(m => m.IsRunning);
-                StoppedCount = all.Count(m => !m.IsRunning);
-                VmCount      = all.Count(m => !m.IsLxc);
-                LxcCount     = all.Count(m => m.IsLxc);
+                StoppedCount = all.Count(m => m.Status == "stopped");
+                VmCount = all.Count(m => !m.IsLxc);
+                LxcCount = all.Count(m => m.IsLxc);
+                var failed = active.Where(r => r.Failed).Select(r => r.Connection.Name).ToList();
+                StatusMessage = failed.Count == 0 ? null : $"Refresh failed: {string.Join(", ", failed)}. Displayed data may be outdated.";
+                RefreshSummary = failed.Count == 0 ? $"Updated {DateTime.Now:HH:mm:ss}" : "Refresh incomplete · some data may be outdated";
                 ApplyFilter();
             });
         }
         catch (OperationCanceledException) { }
-        catch (Exception ex) { StatusMessage = $"Load error: {ex.Message}"; OnNotify?.Invoke(StatusMessage); }
-        finally { IsLoading = false; }
+        catch (Exception ex) { RunOnUi(() => StatusMessage = $"Load error: {ex.Message}"); }
+        finally
+        {
+            RunOnUi(() => IsLoading = false);
+            _refreshGate.Release();
+        }
     }
 
     [RelayCommand]
     public async Task PowerActionAsync(PowerActionArgs args)
     {
+        if (_disposed || args.Machine.IsLocked) return;
+        if (args.Action is "stop" or "reset" or "shutdown" or "reboot"
+            && ConfirmPowerAction?.Invoke(args.Machine, args.Action) != true) return;
         var api = ApiFor(args.Machine);
         if (api is null) return;
 
-        var r = await api.PowerActionAsync(args.Machine, args.Action, args.Action == "suspend" && args.Extra);
-        switch (r)
+        try
         {
-            case PowerResult.Forbidden:
-                StatusMessage = "Permission denied."; OnNotify?.Invoke(StatusMessage);
-                Activity.Warning($"{args.Action}: {args.Machine.Name} — permission denied"); break;
-            case PowerResult.Error:
-                StatusMessage = "Power action failed."; OnNotify?.Invoke(StatusMessage);
-                Activity.Error($"{args.Action}: {args.Machine.Name} — failed"); break;
-            default:
-                Activity.Success($"{args.Action} → {args.Machine.Name}", $"{args.Machine.ServerName} · {args.Machine.NodeName}"); break;
+            var r = await api.PowerActionAsync(args.Machine, args.Action, args.Action == "suspend" && args.Extra, _cts.Token);
+            switch (r)
+            {
+                case PowerResult.Forbidden:
+                    StatusMessage = "Permission denied."; OnNotify?.Invoke(StatusMessage);
+                    Activity.Warning($"{args.Action}: {args.Machine.Name} — permission denied"); break;
+                case PowerResult.Error:
+                    StatusMessage = "Power action failed."; OnNotify?.Invoke(StatusMessage);
+                    Activity.Error($"{args.Action}: {args.Machine.Name} — failed"); break;
+                default:
+                    Activity.Success($"{args.Action} → {args.Machine.Name}", $"{args.Machine.ServerName} · {args.Machine.NodeName}"); break;
+            }
+            await Task.Delay(1500, _cts.Token);
+            await RefreshAsync(_cts.Token);
         }
-        await Task.Delay(1500);
-        await RefreshAsync();
+        catch (OperationCanceledException) when (_cts.IsCancellationRequested) { }
+        catch (Exception ex)
+        {
+            StatusMessage = $"Power action failed: {ex.Message}";
+            Activity.Error($"{args.Action}: {args.Machine.Name}", ex.Message);
+            OnNotify?.Invoke(StatusMessage);
+        }
     }
 
     // Convenience per-machine commands (used by the list/DataGrid view)
@@ -210,11 +252,22 @@ public partial class MainViewModel : ObservableObject, IDisposable
     }
 
     private ApiClient? ApiFor(MachineData m)
-        => (Connections.FirstOrDefault(c => c.Name == m.ServerName) ?? Connections.FirstOrDefault())?.Api;
+        => Connections.FirstOrDefault(c => c.Name == m.ServerName)?.Api;
+
+    [RelayCommand]
+    public void ResetFilters()
+    {
+        SearchQuery = string.Empty;
+        SelectedConnection = null;
+        SelectedNode = null;
+        SelectedTag = null;
+        TypeFilterIndex = 0;
+        StatusFilterIndex = 0;
+        SortIndex = 0;
+    }
 
     private void ApplyFilter()
     {
-        var q = SearchQuery.Trim();
         var source = Machines.AsEnumerable();
 
         if (SelectedConnection is not null)
@@ -229,14 +282,7 @@ public partial class MainViewModel : ObservableObject, IDisposable
         if (!string.IsNullOrEmpty(SelectedTag))
             source = source.Where(m => m.TagList.Contains(SelectedTag));
 
-        if (!string.IsNullOrEmpty(q))
-            source = source.Where(m =>
-                m.Name.Contains(q, StringComparison.OrdinalIgnoreCase) ||
-                m.Vmid.ToString().Contains(q) ||
-                m.NodeName.Contains(q, StringComparison.OrdinalIgnoreCase) ||
-                m.ServerName.Contains(q, StringComparison.OrdinalIgnoreCase));
-
-        var filtered = Sort(source).ToList();
+        var filtered = MachineQuery.Apply(source, SearchQuery, TypeFilterIndex, StatusFilterIndex, SortIndex);
 
         RunOnUi(() =>
         {
@@ -255,22 +301,17 @@ public partial class MainViewModel : ObservableObject, IDisposable
         });
     }
 
-    private IEnumerable<MachineData> Sort(IEnumerable<MachineData> src) => SortIndex switch
-    {
-        1 => src.OrderBy(m => m.Vmid),
-        2 => src.OrderByDescending(m => m.Cpu).ThenBy(m => m.Name),
-        3 => src.OrderByDescending(m => m.MemPercent).ThenBy(m => m.Name),
-        4 => src.OrderBy(m => m.Status).ThenBy(m => m.Name),
-        5 => src.OrderByDescending(m => m.Uptime).ThenBy(m => m.Name),
-        _ => src.OrderBy(m => m.Name, StringComparer.OrdinalIgnoreCase),
-    };
-
     private void RunOnUi(Action action)
     {
         if (_dispatcher is null || _dispatcher.CheckAccess()) action();
         else _dispatcher.BeginInvoke(action);
     }
 
+    private Task<T> OnUiAsync<T>(Func<T> action)
+        => _dispatcher is null || _dispatcher.CheckAccess()
+            ? Task.FromResult(action()) : _dispatcher.InvokeAsync(action).Task;
+
+    public Func<MachineData, string, bool>? ConfirmPowerAction { get; set; }
     public event Action<MachineData, string>? OnOpenConsole;
     public event Action<SpiceObject>?         OnOpenSpice;
     public event Action?                      OnLogout;
@@ -279,6 +320,8 @@ public partial class MainViewModel : ObservableObject, IDisposable
 
     public void Dispose()
     {
+        if (_disposed) return;
+        _disposed = true;
         _cts.Cancel();
         _refreshTimer.Dispose();
         _ticketTimer.Dispose();

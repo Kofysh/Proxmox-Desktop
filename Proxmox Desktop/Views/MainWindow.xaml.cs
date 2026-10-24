@@ -16,6 +16,11 @@ public partial class MainWindow : UiWindow
         InitializeComponent();
         _vm = new MainViewModel(api, _config.Config.RefreshIntervalSeconds, Dispatcher);
         DataContext = _vm;
+        _vm.ConfirmPowerAction = (machine, action) => System.Windows.MessageBox.Show(
+            $"{action.ToUpperInvariant()} {machine.Name} (VMID {machine.Vmid}) on {machine.ServerName}?" +
+            (action is "stop" or "reset" ? "\nThis may cause unsaved data to be lost." : ""),
+            "Confirm power action", MessageBoxButton.YesNo, MessageBoxImage.Warning,
+            MessageBoxResult.No) == MessageBoxResult.Yes;
         _vm.OnLogout += Logout;
         _vm.OnOpenConsole += (machine, url) => new ConsoleWindow(machine, url).Show();
         _vm.OnOpenSpice += cfg => _ = SpiceLauncher.LaunchAsync(cfg);
@@ -26,7 +31,12 @@ public partial class MainWindow : UiWindow
     }
     private void Logout() { _vm.Dispose(); new LoginWindow().Show(); Close(); }
     private void Section_Click(object sender, RoutedEventArgs e)
-        => SectionTitle.Text = (sender as NavigationItem)?.Content?.ToString() ?? "Overview";
+    {
+        var section = (sender as NavigationItem)?.Content?.ToString() ?? "Overview";
+        SectionTitle.Text = section;
+        _vm.TypeFilterIndex = section == "Virtual machines" ? 1 : section == "Containers" ? 2 : 0;
+        _vm.IsActivityPanelOpen = section == "Activity log";
+    }
     private void AddServer_Click(object sender, RoutedEventArgs e) => new LoginWindow(_vm.AddConnection).Show();
     private void Logout_Click(object sender, RoutedEventArgs e) => Logout();
 }

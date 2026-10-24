@@ -18,26 +18,33 @@ public sealed class ApiClient : IApiClient
     private const string Sentinel403 = "__403__";
     private const int    RetryCount  = 2;
     private const string ClientUserAgent =
-        "ProxmoxDesktop/2.4.3 (Windows; WPF; .NET 10; win-x64)";
+        "ProxmoxDesktop/2.5.0 (Windows; WPF; .NET 10; win-x64)";
 
     private readonly HttpClient         _http;
     private DataTicket?         _ticket;
     private ApiTokenCredential? _apiToken;
     private bool                _disposed;
 
-    public ApiClient(ServerInfo info)
+    private static HttpClientHandler CreateHandler(ServerInfo info)
     {
         var handler = new HttpClientHandler { UseCookies = false };
         if (info.SkipSslVerification)
             handler.ServerCertificateCustomValidationCallback = (_, _, _, _) => true;
 
+        return handler;
+    }
+
+    public ApiClient(ServerInfo info) : this(info, CreateHandler(info)) { }
+
+    // Allows transport-level regression tests without a live Proxmox server.
+    internal ApiClient(ServerInfo info, HttpMessageHandler handler)
+    {
         _http = new HttpClient(handler)
         {
             BaseAddress = new Uri($"https://{info.Host}:{info.Port}/api2/json/"),
             Timeout     = TimeSpan.FromSeconds(20)
         };
-        _http.DefaultRequestHeaders.UserAgent.Add(
-            ProductInfoHeaderValue.Parse(ClientUserAgent));
+        _http.DefaultRequestHeaders.UserAgent.ParseAdd(ClientUserAgent);
         _http.DefaultRequestHeaders.Accept.Add(
             new MediaTypeWithQualityHeaderValue("application/json"));
         _http.DefaultRequestHeaders.AcceptLanguage.Add(
@@ -180,7 +187,9 @@ public sealed class ApiClient : IApiClient
     public async Task<List<NodeData>> GetNodesAsync(CancellationToken ct = default)
     {
         var json = await GetAsync("nodes", ct);
-        return JsonSerializer.Deserialize<PveListResponse<NodeData>>(json, _json)?.Data ?? [];
+        if (json == Sentinel403) throw new UnauthorizedAccessException("Permission denied while listing nodes.");
+        return JsonSerializer.Deserialize<PveListResponse<NodeData>>(json, _json)?.Data
+            ?? throw new InvalidOperationException("The server returned an invalid node list.");
     }
 
     public async Task<List<Dictionary<string, JsonElement>>> GetResourceListAsync(
@@ -278,7 +287,7 @@ public sealed class ApiClient : IApiClient
         {
             using var req = new HttpRequestMessage(HttpMethod.Get, path);
             AddAuthHeaders(req);
-            var resp = await _http.SendAsync(req, ct);
+            using var resp = await _http.SendAsync(req, ct);
             if (resp.StatusCode == HttpStatusCode.Forbidden) return Sentinel403;
             resp.EnsureSuccessStatusCode();
             return await resp.Content.ReadAsStringAsync(ct);
@@ -294,7 +303,7 @@ public sealed class ApiClient : IApiClient
             using var req = new HttpRequestMessage(HttpMethod.Post, path);
             AddAuthHeaders(req, includeCsrf: true);
             if (data is { Count: > 0 }) req.Content = new FormUrlEncodedContent(data);
-            var resp = await _http.SendAsync(req, ct);
+            using var resp = await _http.SendAsync(req, ct);
             if (resp.StatusCode == HttpStatusCode.Forbidden) return Sentinel403;
             if (!resp.IsSuccessStatusCode) return null;
             return await resp.Content.ReadAsStringAsync(ct);
@@ -303,7 +312,7 @@ public sealed class ApiClient : IApiClient
 
     private async Task<string> GetRawAsync(string path, CancellationToken ct)
     {
-        var resp = await _http.GetAsync(path, ct);
+        using var resp = await _http.GetAsync(path, ct);
         resp.EnsureSuccessStatusCode();
         return await resp.Content.ReadAsStringAsync(ct);
     }
@@ -315,8 +324,8 @@ public sealed class ApiClient : IApiClient
     private async Task<(TicketResponse? Data, HttpStatusCode Status, string? Server)> PostTicketWithStatusAsync(
         Dictionary<string, string> form, CancellationToken ct)
     {
-        var resp = await _http.PostAsync(
-            "access/ticket", new FormUrlEncodedContent(form), ct);
+        using var content = new FormUrlEncodedContent(form);
+        using var resp = await _http.PostAsync("access/ticket", content, ct);
         var body = await resp.Content.ReadAsStringAsync(ct);
         var server = resp.Headers.Server.FirstOrDefault()?.Product?.Name;
         if (!resp.IsSuccessStatusCode) return (null, resp.StatusCode, server);
@@ -326,17 +335,12 @@ public sealed class ApiClient : IApiClient
     private async Task<List<MachineData>> FetchMachinesAsync(
         string node, string type, CancellationToken ct)
     {
-        try
-        {
-            var json = await GetAsync($"nodes/{node}/{type}", ct);
-            if (json == Sentinel403) return [];
-            return JsonSerializer
-                .Deserialize<PveListResponse<MachineData>>(json, _json)?
-                .Data?
-                .Select(m => m with { NodeName = node, Type = type })
-                .ToList() ?? [];
-        }
-        catch { return []; }
+        var json = await GetAsync($"nodes/{node}/{type}", ct);
+        if (json == Sentinel403)
+            throw new UnauthorizedAccessException($"Permission denied while listing {type} on {node}.");
+        var data = JsonSerializer.Deserialize<PveListResponse<MachineData>>(json, _json)?.Data
+            ?? throw new InvalidOperationException($"The server returned an invalid {type} list for {node}.");
+        return data.Select(m => m with { NodeName = node, Type = type }).ToList();
     }
 
     private static async Task<T> ExecuteWithRetryAsync<T>(

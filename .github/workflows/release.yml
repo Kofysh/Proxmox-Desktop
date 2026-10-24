@@ -69,6 +69,10 @@ jobs:
         if: steps.resolve.outputs.proceed == 'true'
         run: dotnet restore "Proxmox Desktop/ProxmoxDesktop.csproj"
 
+      - name: Regression tests
+        if: steps.resolve.outputs.proceed == 'true'
+        run: dotnet test "tests/ProxmoxDesktop.Tests/ProxmoxDesktop.Tests.csproj" --configuration Release
+
       - name: Publish (self-contained win-x64)
         if: steps.resolve.outputs.proceed == 'true'
         shell: pwsh
@@ -146,6 +150,10 @@ jobs:
 
           **Full changelog:** https://github.com/${{ github.repository }}/compare/v${{ steps.resolve.outputs.version }}^...${{ steps.resolve.outputs.tag }}
           "@
+          $versionNotes = "docs/releases/v$version.md"
+          if (Test-Path -LiteralPath $versionNotes) {
+            $notes = Get-Content -LiteralPath $versionNotes -Raw
+          }
           $notesFile = Join-Path $env:RUNNER_TEMP 'release-notes.md'
           Set-Content -LiteralPath $notesFile -Value $notes -Encoding utf8
           gh release create $tag $asset `

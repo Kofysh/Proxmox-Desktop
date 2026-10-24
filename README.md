@@ -34,19 +34,21 @@ The project is built with **.NET 10**, **WPF**, **WPF-UI**, **MVVM**, **WebView2
 
 ## Screens and navigation
 
-The application is organized around the main Proxmox administration areas:
+The dashboard provides live machine inventory, resource metrics, search by name,
+VMID, node, server or tag, and combined type, state, server and node filters.
+Virtual machines and Containers navigation apply the corresponding type filter.
+Reset filters returns to the complete inventory. Sorting supports name, VMID,
+CPU, memory, status and uptime.
 
-| Area | Purpose |
-| --- | --- |
-| Overview | Infrastructure summary and recent activity |
-| Virtual Machines | VM status, details and power actions |
-| Containers | LXC status, details and power actions |
-| Nodes | Cluster node information |
-| Storage | Storage overview and availability |
-| Network | Network-related infrastructure views |
-| Backups | Backup-related administration |
-| Tasks | Recent and active Proxmox tasks |
-| Users | User and access administration |
+Graceful shutdown and force stop are separate actions. Shutdown, reboot and
+forceful power operations require confirmation. Machines marked as locked do
+not accept power actions through the dashboard.
+
+The local activity panel records refresh failures and submitted power requests.
+A failed inventory request retains the last known machines and displays an
+outdated-data warning. Nodes, Storage, Network, Backups and Users navigation
+are disabled until their dedicated views are implemented. The activity log is
+local to this session; it is not the Proxmox task history.
 
 ## Download and installation
 
@@ -128,6 +130,29 @@ dotnet publish "Proxmox Desktop\ProxmoxDesktop.csproj" `
   -p:PublishReadyToRun=true `
   -o output\publish
 ```
+
+## Regression tests and Linux development
+
+The platform-independent test suite exercises the production API transport,
+response validation, cancellation, search, filters and sorting without requiring
+a Proxmox server or credentials:
+
+```sh
+dotnet test tests/ProxmoxDesktop.Tests/ProxmoxDesktop.Tests.csproj --configuration Release
+```
+
+It runs in the build workflow before publication. The test project links the API
+and query source files directly so these checks can also run on Linux. It does
+not execute WPF or replace Windows UI and live-cluster integration testing.
+
+For compilation on Linux with the .NET 10 SDK, enable Windows targeting without
+changing the project:
+
+```sh
+dotnet build "Proxmox Desktop/ProxmoxDesktop.csproj" --configuration Release -p:Platform=x64 -p:EnableWindowsTargeting=true
+```
+
+The WPF interface, WebView2 consoles and Windows DPAPI still require Windows.
 
 ## Project structure
 

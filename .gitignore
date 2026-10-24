@@ -1,5 +1,9 @@
-﻿/bin/
+/bin/
 /obj/
 /ILLink/
 /Notes/src/**/bin/
 src/**/obj/
+
+**/bin/
+**/obj/
+**/TestResults/
