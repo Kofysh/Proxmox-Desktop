@@ -36,10 +36,15 @@
   <Target Name="PublishNativeXamlResources" AfterTargets="Publish">
     <ItemGroup>
       <_CompiledNativeView Include="$(XamlGeneratedOutputPath)**\*.xbf" />
+      <_NativeResourceIndex Include="$(TargetDir)**\*.pri" />
     </ItemGroup>
     <Error Condition="'@(_CompiledNativeView)' == ''" Text="The compiled native WinUI view resources were not generated." />
     <Copy SourceFiles="@(_CompiledNativeView)"
           DestinationFiles="@(_CompiledNativeView->'$(PublishDir)%(RecursiveDir)%(Filename)%(Extension)')"
           SkipUnchangedFiles="true" />
+    <Copy SourceFiles="@(_NativeResourceIndex)"
+          DestinationFiles="@(_NativeResourceIndex->'$(PublishDir)%(RecursiveDir)%(Filename)%(Extension)')"
+          SkipUnchangedFiles="true" />
+    <Error Condition="!Exists('$(PublishDir)Microsoft.UI.Xaml.Controls.pri')" Text="The published application is missing the native WinUI control resource index." />
   </Target>
 </Project>

@@ -6,6 +6,10 @@ $ErrorActionPreference = 'Stop'
 Add-Type -AssemblyName UIAutomationClient
 Add-Type -AssemblyName UIAutomationTypes
 $path = (Resolve-Path -LiteralPath $ExecutablePath).Path
+if (!(Test-Path -LiteralPath (Join-Path (Split-Path $path) 'Microsoft.UI.Xaml.Controls.pri'))) {
+    Write-Output '::error title=WinUI publication::Missing Microsoft.UI.Xaml.Controls.pri'
+    throw 'Missing native control resources.'
+}
 if (!(Test-Path -LiteralPath (Join-Path (Split-Path $path) 'App.xbf'))) {
     Write-Output '::error title=WinUI publication::Missing compiled application resources: App.xbf'
     throw 'Missing compiled application resources: App.xbf'
