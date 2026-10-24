@@ -1,0 +1,14 @@
+<UserControl x:Class="ProxmoxDesktop.Views.ConsoleView"
+    xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+    xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+    AutomationProperties.AutomationId="EmbeddedConsole">
+    <Grid x:Name="Root" RequestedTheme="Dark" Loaded="Root_Loaded">
+        <Grid.RowDefinitions><RowDefinition Height="Auto"/><RowDefinition Height="Auto"/><RowDefinition Height="*"/></Grid.RowDefinitions>
+        <InfoBar x:Name="ConsoleError" Severity="Error" Title="Console unavailable" IsClosable="False"/>
+        <TextBlock x:Name="SpiceStatus" AutomationProperties.AutomationId="SpiceStatus" Grid.Row="1" Text="SPICE connected" Visibility="Collapsed" Margin="8"/>
+        <Grid Grid.Row="2">
+            <WebView2 x:Name="ConsoleWebView" AutomationProperties.AutomationId="ConsoleBrowser"/>
+            <ProgressRing x:Name="LoadingRing" IsActive="True" HorizontalAlignment="Center" VerticalAlignment="Center"/>
+        </Grid>
+    </Grid>
+</UserControl>

@@ -1,0 +1,9 @@
+:root { color-scheme: dark; font: 14px "Segoe UI", sans-serif; background: #151515; color: #eee; }
+body { margin: 0; height: 100vh; display: flex; flex-direction: column; }
+header, footer { padding: 8px 12px; display: flex; gap: 16px; align-items: center; background: #242424; }
+header #status { flex: 1; }
+button { font: inherit; color: inherit; background: #373737; border: 1px solid #555; border-radius: 4px; padding: 6px 12px; }
+main { flex: 1; min-height: 0; overflow: auto; position: relative; background: #000; }
+main canvas { display: block; margin: auto; }
+footer { font-size: 11px; color: #aaa; }
+a { color: #76c6ff; }

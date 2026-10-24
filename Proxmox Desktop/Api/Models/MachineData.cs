@@ -27,6 +27,7 @@ public record MachineData
     // Computed
     public string IdentityText => $"{ServerName} · VMID {Vmid}";
     public string ConsoleAutomationId => $"Console-{Vmid}";
+    public string DetailsAutomationId => $"Machine-{Vmid}";
     public string LocationText => $"{(IsLxc ? "LXC" : "VM")} · {NodeName}";
     public string CpuText => $"CPU {CpuPercent:F1}%";
     public string MemoryText => $"RAM {MemPercent:F1}%";

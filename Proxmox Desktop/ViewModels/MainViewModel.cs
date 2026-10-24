@@ -15,6 +15,7 @@ public partial class MainViewModel : ObservableObject, IDisposable
     private readonly CancellationTokenSource _cts = new();
     private readonly SemaphoreSlim _refreshGate = new(1, 1);
     private bool _disposed;
+    private int _consoleRequestVersion;
     private Dictionary<string, string> _previousStatuses = [];
 
     /// <summary>One entry per connected Proxmox cluster.</summary>
@@ -40,6 +41,10 @@ public partial class MainViewModel : ObservableObject, IDisposable
     [ObservableProperty] private string? selectedNode;
     [ObservableProperty] private string? selectedTag;
     [ObservableProperty] private ServerConnection? selectedConnection;
+    [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(IsMachineOpen))]
+    private MachineData? selectedMachine;
+    public bool IsMachineOpen => SelectedMachine is not null;
 
     // Dashboard stats (cluster-wide, not affected by filters)
     [ObservableProperty] private int totalCount;
@@ -129,6 +134,8 @@ public partial class MainViewModel : ObservableObject, IDisposable
                 _previousStatuses = all.GroupBy(m => $"{m.ServerName}:{m.Type}:{m.Vmid}")
                     .ToDictionary(g => g.Key, g => g.First().Status);
                 Machines = new ObservableCollection<MachineData>(all);
+                if (SelectedMachine is { } selected)
+                    SelectedMachine = all.FirstOrDefault(m => SameMachine(m, selected));
                 foreach (var c in Connections) c.MachineCount = all.Count(m => m.ServerName == c.Name);
                 TotalCount = all.Count;
                 RunningCount = all.Count(m => m.IsRunning);
@@ -194,14 +201,29 @@ public partial class MainViewModel : ObservableObject, IDisposable
     [RelayCommand] public Task OpenXterm(MachineData m) => OpenConsoleAsync(new ConsoleArgs(m, "xtermjs"));
 
     [RelayCommand]
+    public async Task OpenMachineAsync(MachineData machine)
+    {
+        if (_disposed) return;
+        SelectedMachine = machine;
+        if (machine.IsRunning) await OpenNoVnc(machine);
+    }
+
+    [RelayCommand] public void CloseMachine() { _consoleRequestVersion++; SelectedMachine = null; }
+
+    public static bool SameMachine(MachineData left, MachineData right) =>
+        left.ServerName == right.ServerName && left.NodeName == right.NodeName &&
+        left.Type == right.Type && left.Vmid == right.Vmid;
+
+    [RelayCommand]
     public async Task OpenConsoleAsync(ConsoleArgs args)
     {
         var api = ApiFor(args.Machine);
         if (api is null) return;
+        var request = ++_consoleRequestVersion;
         try
         {
             var session = await api.CreateConsoleSessionAsync(args.Machine, args.ConsoleType);
-            OnOpenConsole?.Invoke(args.Machine, session);
+            if (!_disposed && request == _consoleRequestVersion) OnOpenConsole?.Invoke(args.Machine, session);
         }
         catch (InvalidOperationException ex)
         {
@@ -215,9 +237,11 @@ public partial class MainViewModel : ObservableObject, IDisposable
     {
         var api = ApiFor(machine);
         if (api is null) return;
-        var cfg = await api.GetSpiceConfigAsync(machine);
-        if (cfg is not null) OnOpenSpice?.Invoke(cfg);
-        else OnNotify?.Invoke("SPICE is not available for this machine.");
+        var request = ++_consoleRequestVersion;
+        var cfg = await api.GetSpiceConfigAsync(machine, ct: _cts.Token);
+        if (_disposed || request != _consoleRequestVersion) return;
+        if (cfg is not null) OnOpenSpice?.Invoke(machine, cfg);
+        else OnNotify?.Invoke("SPICE requires a VM with a SPICE display enabled in Proxmox and console permissions. LXC containers use noVNC or xterm.js.");
     }
 
     [RelayCommand] public void Logout()            => OnLogout?.Invoke();
@@ -320,7 +344,7 @@ public partial class MainViewModel : ObservableObject, IDisposable
 
     public Func<MachineData, string, Task<bool>>? ConfirmPowerAction { get; set; }
     public event Action<MachineData, ConsoleSession>? OnOpenConsole;
-    public event Action<SpiceObject>?         OnOpenSpice;
+    public event Action<MachineData, SpiceObject>? OnOpenSpice;
     public event Action?                      OnLogout;
     public event Action?                      OnRequestAddServer;
     public event Action<string>?              OnNotify;

@@ -28,7 +28,8 @@
                 <NavigationViewItem Content="Add server" Tag="Add server" SelectsOnInvoked="False" Tapped="AddServer_Tapped"><NavigationViewItem.Icon><SymbolIcon Symbol="Add"/></NavigationViewItem.Icon></NavigationViewItem>
                 <NavigationViewItem Content="Sign out" Tag="Sign out" SelectsOnInvoked="False" Tapped="SignOut_Tapped"><NavigationViewItem.Icon><SymbolIcon Symbol="Back"/></NavigationViewItem.Icon></NavigationViewItem>
             </NavigationView.FooterMenuItems>
-            <Grid Padding="24,16,24,20" RowSpacing="18">
+            <Grid>
+            <Grid x:Name="Dashboard" Padding="24,16,24,20" RowSpacing="18" Visibility="{Binding IsMachineOpen, Converter={StaticResource BoolVisibility}, ConverterParameter=Invert}">
                 <Grid.RowDefinitions><RowDefinition Height="Auto"/><RowDefinition Height="Auto"/><RowDefinition Height="Auto"/><RowDefinition Height="*"/><RowDefinition Height="Auto"/></Grid.RowDefinitions>
                 <Grid ColumnSpacing="16">
                     <Grid.ColumnDefinitions><ColumnDefinition Width="*"/><ColumnDefinition Width="Auto"/></Grid.ColumnDefinitions>
@@ -63,7 +64,7 @@
                     <ProgressBar IsIndeterminate="True" Visibility="{Binding IsLoading, Converter={StaticResource BoolVisibility}}"/>
                 </StackPanel>
                 <Grid Grid.Row="3">
-                    <ListView x:Name="MachineList" ItemsSource="{Binding FilteredMachines}" SelectionMode="None" IsItemClickEnabled="False">
+                    <ListView x:Name="MachineList" ItemsSource="{Binding FilteredMachines}" SelectionMode="None" IsItemClickEnabled="True" ItemClick="MachineList_ItemClick">
                         <ListView.ItemContainerStyle><Style TargetType="ListViewItem"><Setter Property="HorizontalContentAlignment" Value="Stretch"/><Setter Property="Padding" Value="0"/><Setter Property="Margin" Value="0,0,0,12"/></Style></ListView.ItemContainerStyle>
                         <ListView.ItemTemplate>
                             <DataTemplate>
@@ -73,7 +74,9 @@
                                         <Grid.RowDefinitions><RowDefinition Height="Auto"/><RowDefinition Height="Auto"/></Grid.RowDefinitions>
                                         <Border Background="{ThemeResource AccentFillColorDefaultBrush}" CornerRadius="8" Width="40" Height="40" VerticalAlignment="Top"><SymbolIcon Symbol="{Binding IsLxc, Converter={StaticResource MachineIcon}}" Foreground="{ThemeResource TextOnAccentFillColorPrimaryBrush}"/></Border>
                                         <StackPanel Grid.Column="1" Spacing="6">
-                                            <TextBlock Text="{Binding Name}" Style="{ThemeResource SubtitleTextBlockStyle}" TextTrimming="CharacterEllipsis"/>
+                                            <Button AutomationProperties.AutomationId="{Binding DetailsAutomationId}" Tag="{Binding}" Click="MachineName_Click" Background="Transparent" BorderThickness="0" Padding="0" HorizontalAlignment="Left">
+                                                <TextBlock Text="{Binding Name}" Style="{ThemeResource SubtitleTextBlockStyle}" TextTrimming="CharacterEllipsis"/>
+                                            </Button>
                                             <TextBlock Text="{Binding IdentityText}" Foreground="{ThemeResource TextFillColorSecondaryBrush}"/>
                                             <TextBlock Text="{Binding LocationText}" Style="{ThemeResource CaptionTextBlockStyle}"/>
                                             <StackPanel Orientation="Horizontal" Spacing="18">
@@ -120,6 +123,62 @@
                         </Grid>
                     </Border>
                 </StackPanel>
+            </Grid>
+            <Grid x:Name="MachineDetails" Padding="24,16,24,20" RowSpacing="12" Visibility="{Binding IsMachineOpen, Converter={StaticResource BoolVisibility}}">
+                <Grid.RowDefinitions><RowDefinition Height="Auto"/><RowDefinition Height="Auto"/><RowDefinition Height="*"/></Grid.RowDefinitions>
+                <Grid ColumnSpacing="12">
+                    <Grid.ColumnDefinitions><ColumnDefinition Width="Auto"/><ColumnDefinition Width="*"/></Grid.ColumnDefinitions>
+                    <Button AutomationProperties.AutomationId="BackToMachines" AutomationProperties.Name="Back to machines" ToolTipService.ToolTip="Back to machines" VerticalAlignment="Top" Click="BackToMachines_Click"><SymbolIcon Symbol="Back"/></Button>
+                    <StackPanel Grid.Column="1" Spacing="4">
+                        <TextBlock AutomationProperties.AutomationId="MachineTitle" Text="{Binding SelectedMachine.Name}" Style="{ThemeResource TitleTextBlockStyle}" TextTrimming="CharacterEllipsis"/>
+                        <TextBlock Text="{Binding SelectedMachine.IdentityText}" Foreground="{ThemeResource TextFillColorSecondaryBrush}"/>
+                    </StackPanel>
+                </Grid>
+                <CommandBar Grid.Row="1" HorizontalAlignment="Stretch" DefaultLabelPosition="Right" OverflowButtonVisibility="Auto">
+                    <AppBarButton AutomationProperties.AutomationId="ReconnectConsole" Label="Reconnect" Icon="Refresh" IsEnabled="{Binding SelectedMachine.IsRunning}" Click="ReconnectConsole_Click"/>
+                    <AppBarButton Label="Start" Icon="Play" Tag="{Binding SelectedMachine}" Click="Start_Click" IsEnabled="{Binding SelectedMachine.IsRunning, Converter={StaticResource Not}}"/>
+                    <AppBarButton Label="Shut down" Icon="Stop" Tag="{Binding SelectedMachine}" Click="Shutdown_Click" IsEnabled="{Binding SelectedMachine.IsRunning}"/>
+                    <CommandBar.SecondaryCommands>
+                        <AppBarButton Label="Restart" Icon="Refresh" Tag="{Binding SelectedMachine}" Click="Restart_Click" IsEnabled="{Binding SelectedMachine.IsRunning}"/>
+                        <AppBarButton Label="Force stop" Icon="Cancel" Tag="{Binding SelectedMachine}" Click="ForceStop_Click" IsEnabled="{Binding SelectedMachine.IsRunning}"/>
+                        <AppBarSeparator/>
+                        <AppBarButton AutomationProperties.AutomationId="OpenSpice" Label="SPICE · integrated" Icon="Video" Click="Spice_Click" IsEnabled="{Binding SelectedMachine.IsRunning}" Visibility="{Binding SelectedMachine.IsLxc, Converter={StaticResource BoolVisibility}, ConverterParameter=Invert}"/>
+                    </CommandBar.SecondaryCommands>
+                </CommandBar>
+                <NavigationView x:Name="MachineNavigation" Grid.Row="2" PaneDisplayMode="Top" IsBackButtonVisible="Collapsed" IsSettingsVisible="False" IsPaneToggleButtonVisible="False" SelectionChanged="MachineNavigation_SelectionChanged">
+                    <NavigationView.MenuItems>
+                        <NavigationViewItem x:Name="MachineConsoleTab" AutomationProperties.AutomationId="MachineConsoleTab" Content="Console" Tag="Console" IsSelected="True"><NavigationViewItem.Icon><SymbolIcon Symbol="Video"/></NavigationViewItem.Icon></NavigationViewItem>
+                        <NavigationViewItem AutomationProperties.AutomationId="MachineSummaryTab" Content="Details" Tag="Details"><NavigationViewItem.Icon><SymbolIcon Symbol="Info"/></NavigationViewItem.Icon></NavigationViewItem>
+                    </NavigationView.MenuItems>
+                    <Grid Padding="0,12,0,0">
+                        <Grid x:Name="ConsolePanel" RowSpacing="12">
+                            <Grid.RowDefinitions><RowDefinition Height="Auto"/><RowDefinition Height="Auto"/><RowDefinition Height="*"/></Grid.RowDefinitions>
+                            <StackPanel Spacing="8">
+                                <ComboBox x:Name="ConsoleViewer" AutomationProperties.AutomationId="ConsoleViewer" Header="Integrated console" SelectedIndex="0" SelectionChanged="ConsoleViewer_SelectionChanged" Width="260" HorizontalAlignment="Left">
+                                    <ComboBoxItem Content="noVNC · display"/><ComboBoxItem Content="xterm.js · serial / terminal"/>
+                                    <ComboBoxItem AutomationProperties.AutomationId="SpiceViewerOption" Content="SPICE · integrated (preview)" Visibility="{Binding SelectedMachine.IsLxc, Converter={StaticResource BoolVisibility}, ConverterParameter=Invert}"/>
+                                </ComboBox>
+                                <StackPanel x:Name="SpiceOptions" Visibility="Collapsed" Spacing="6">
+                                    <TextBox x:Name="SpiceProxyAddress" AutomationProperties.AutomationId="SpiceProxyAddress" Header="SPICE proxy (optional)" PlaceholderText="pve.example.com:3128" MaxWidth="360" HorizontalAlignment="Left"/>
+                                    <TextBlock Text="Requires a VM with a SPICE display and access to its SPICE proxy. Use Reconnect after changing the address." TextWrapping="Wrap" Style="{ThemeResource CaptionTextBlockStyle}"/>
+                                </StackPanel>
+                            </StackPanel>
+                            <InfoBar x:Name="MachineConsoleNotice" AutomationProperties.AutomationId="MachineConsoleNotice" Grid.Row="1" IsClosable="False" Severity="Informational"/>
+                            <ContentControl x:Name="ConsoleHost" Grid.Row="2" HorizontalContentAlignment="Stretch" VerticalContentAlignment="Stretch"/>
+                        </Grid>
+                        <ScrollViewer x:Name="SummaryPanel" Visibility="Collapsed" VerticalScrollBarVisibility="Auto">
+                            <StackPanel DataContext="{Binding SelectedMachine}" Spacing="16" Padding="0,0,12,12">
+                                <Border Style="{StaticResource CardStyle}">
+                                    <StackPanel Spacing="8"><TextBlock Text="Machine" Style="{ThemeResource SubtitleTextBlockStyle}"/><TextBlock Text="{Binding Name}"/><TextBlock Text="{Binding IdentityText}"/><TextBlock Text="{Binding LocationText}"/><TextBlock Text="{Binding Status}" Foreground="{Binding Status, Converter={StaticResource StatusBrush}}"/></StackPanel>
+                                </Border>
+                                <Border Style="{StaticResource CardStyle}">
+                                    <StackPanel Spacing="8"><TextBlock Text="Live resources" Style="{ThemeResource SubtitleTextBlockStyle}"/><TextBlock Text="{Binding CpuText}"/><TextBlock Text="{Binding MemoryText}"/><TextBlock Text="{Binding UptimeText}"/><TextBlock Text="{Binding Tags}" TextWrapping="Wrap"/></StackPanel>
+                                </Border>
+                            </StackPanel>
+                        </ScrollViewer>
+                    </Grid>
+                </NavigationView>
+            </Grid>
             </Grid>
         </NavigationView>
     </Grid>

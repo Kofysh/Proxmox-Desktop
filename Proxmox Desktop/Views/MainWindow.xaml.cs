@@ -15,6 +15,8 @@ public sealed partial class MainWindow : Window
     private readonly MainViewModel _vm;
     private readonly SemaphoreSlim _dialogGate = new(1, 1);
     private bool _closed;
+    private ConsoleView? _consoleView;
+    private MachineData? _displayedMachine;
 
     public MainWindow(ApiClient api)
     {
@@ -32,16 +34,25 @@ public sealed partial class MainWindow : Window
         _vm.OnRequestAddServer += () => App.OpenLogin(AddConnection);
         _vm.OnOpenConsole += (machine, session) =>
         {
-            var window = new ConsoleWindow(machine, session);
-            App.Track(window);
-            window.Activate();
+            if (_closed || _vm.SelectedMachine is not { } selected || !MainViewModel.SameMachine(machine, selected)) return;
+            CloseConsole();
+            MachineConsoleNotice.IsOpen = false;
+            _consoleView = new ConsoleView(session);
+            ConsoleHost.Content = _consoleView;
         };
-        _vm.OnOpenSpice += async cfg =>
+        _vm.OnOpenSpice += (machine, cfg) =>
         {
-            try { await SpiceLauncher.LaunchAsync(cfg); }
-            catch { await ShowDialogAsync("SPICE unavailable", "Check that Virt-Viewer is installed and try again."); }
+            if (_closed || _vm.SelectedMachine is not { } selected || !MainViewModel.SameMachine(machine, selected)) return;
+            CloseConsole();
+            MachineConsoleNotice.IsOpen = false;
+            _consoleView = new ConsoleView(cfg, SpiceProxyAddress.Text);
+            ConsoleHost.Content = _consoleView;
         };
-        Closed += (_, _) => { _closed = true; _vm.Dispose(); };
+        _vm.PropertyChanged += (_, args) =>
+        {
+            if (args.PropertyName == nameof(MainViewModel.SelectedMachine)) UpdateMachineDetails();
+        };
+        Closed += (_, _) => { _closed = true; CloseConsole(); _vm.Dispose(); };
     }
 
     private async Task<bool> ShowDialogAsync(string title, string message, bool confirm = false)
@@ -71,6 +82,7 @@ public sealed partial class MainWindow : Window
     {
         if (_vm is null || SectionTitle is null || args.SelectedItem is not NavigationViewItem item) return;
         var section = item.Tag?.ToString() ?? "Overview";
+        _vm.CloseMachine();
         SectionTitle.Text = section;
         _vm.TypeFilterIndex = section == "Virtual machines" ? 1 : section == "Containers" ? 2 : 0;
         _vm.IsActivityPanelOpen = section == "Activity";
@@ -84,8 +96,75 @@ public sealed partial class MainWindow : Window
     private async void Console_Click(object sender, RoutedEventArgs e)
     {
         if (Machine(sender) is not { } m) return;
-        try { await _vm.OpenNoVnc(m); }
+        await OpenMachineAsync(m);
+    }
+
+    private async Task OpenMachineAsync(MachineData machine)
+    {
+        if (_vm.SelectedMachine is { } selected && MainViewModel.SameMachine(machine, selected) && _consoleView is not null) return;
+        _vm.CloseMachine();
+        MachineNavigation.SelectedItem = MachineConsoleTab;
+        ConsoleViewer.SelectedIndex = 0;
+        try { await _vm.OpenMachineAsync(machine); }
         catch { await ShowDialogAsync("Console unavailable", "The console request failed. Refresh the server and try again."); }
+    }
+
+    private async void MachineList_ItemClick(object sender, ItemClickEventArgs e)
+    {
+        if (e.ClickedItem is MachineData machine) await OpenMachineAsync(machine);
+    }
+    private async void MachineName_Click(object sender, RoutedEventArgs e)
+    {
+        if (Machine(sender) is { } machine) await OpenMachineAsync(machine);
+    }
+    private void BackToMachines_Click(object sender, RoutedEventArgs e) => _vm.CloseMachine();
+    private void CloseConsole()
+    {
+        _consoleView?.Dispose();
+        _consoleView = null;
+        ConsoleHost.Content = null;
+    }
+    private void UpdateMachineDetails()
+    {
+        var machine = _vm.SelectedMachine;
+        if (machine is null || _displayedMachine is null || !MainViewModel.SameMachine(machine, _displayedMachine) || !machine.IsRunning)
+            CloseConsole();
+        var started = machine is { IsRunning: true } && _displayedMachine is { IsRunning: false };
+        _displayedMachine = machine;
+        MachineConsoleNotice.IsOpen = machine is { IsRunning: false };
+        MachineConsoleNotice.Message = "This machine is stopped. Start it to connect to its console.";
+        if (started) _ = ReloadConsoleAsync();
+    }
+    private void MachineNavigation_SelectionChanged(NavigationView sender, NavigationViewSelectionChangedEventArgs args)
+    {
+        if (ConsolePanel is null || SummaryPanel is null) return;
+        var details = (args.SelectedItem as NavigationViewItem)?.Tag?.ToString() == "Details";
+        ConsolePanel.Visibility = details ? Visibility.Collapsed : Visibility.Visible;
+        SummaryPanel.Visibility = details ? Visibility.Visible : Visibility.Collapsed;
+    }
+    private async void ConsoleViewer_SelectionChanged(object sender, SelectionChangedEventArgs e)
+    {
+        if (SpiceOptions is not null) SpiceOptions.Visibility = ConsoleViewer.SelectedIndex == 2 ? Visibility.Visible : Visibility.Collapsed;
+        if (ConsoleHost is not null && _vm?.SelectedMachine is not null) await ReloadConsoleAsync();
+    }
+    private async void ReconnectConsole_Click(object sender, RoutedEventArgs e) => await ReloadConsoleAsync();
+    private async Task ReloadConsoleAsync()
+    {
+        if (_vm.SelectedMachine is not { IsRunning: true } machine) return;
+        CloseConsole();
+        try
+        {
+            if (ConsoleViewer.SelectedIndex == 2) await _vm.OpenSpiceAsync(machine);
+            else if (ConsoleViewer.SelectedIndex == 1) await _vm.OpenXterm(machine);
+            else await _vm.OpenNoVnc(machine);
+        }
+        catch { await ShowDialogAsync("Console unavailable", "The console request failed. Refresh the server and try again."); }
+    }
+    private async void Spice_Click(object sender, RoutedEventArgs e)
+    {
+        if (_vm.SelectedMachine is not { IsRunning: true, IsLxc: false } machine) return;
+        if (ConsoleViewer.SelectedIndex == 2) await ReloadConsoleAsync();
+        else ConsoleViewer.SelectedIndex = 2;
     }
     private void AddServer_Tapped(object sender, TappedRoutedEventArgs e) => App.OpenLogin(AddConnection);
     private void SignOut_Tapped(object sender, TappedRoutedEventArgs e) => SignOut();

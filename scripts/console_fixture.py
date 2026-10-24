@@ -14,12 +14,13 @@ import shutil
 import ssl
 import subprocess
 import threading
+from spice_fixture import start_spice_fixture
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from urllib.parse import parse_qs, unquote, urlsplit
 
 TICKET = "PVE:smoke@pam:123::test+/="
 CSRF = "test-csrf"
-state = {"pages": [], "websockets": [], "confirmed": [], "failures": []}
+state = {"pages": [], "websockets": [], "confirmed": [], "spice_channels": [], "spice_surfaces": [], "spice_keys": [], "failures": []}
 lock = threading.Lock()
 
 
@@ -41,6 +42,9 @@ def main():
             temporary = directory / "state.tmp"
             temporary.write_text(json.dumps(state), encoding="utf-8")
             temporary.replace(directory / "state.json")
+
+    spice_config = start_spice_fixture(directory, openssl, cert, key, record)
+    (directory / "spice.json").write_text(json.dumps(spice_config))
 
     class Handler(BaseHTTPRequestHandler):
         protocol_version = "HTTP/1.1"
@@ -137,6 +141,8 @@ def main():
             if self.headers.get("CSRFPreventionToken") != CSRF:
                 record("failures", "Missing CSRF token")
                 return self.reply(None, 401)
+            if uri.path.endswith("/qemu/101/spiceproxy"):
+                return self.reply(spice_config)
             if uri.path.endswith("/vncproxy"):
                 return self.reply({"port": 5900, "ticket": "test-vnc"})
             if uri.path == "/confirmed":

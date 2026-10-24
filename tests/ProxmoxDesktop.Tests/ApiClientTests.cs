@@ -31,7 +31,7 @@ public class ApiClientTests
             return Json("{\"data\":[]}");
         });
         await api.LoginWithTokenAsync("test@pve!test", "test-only");
-        Assert.Equal("ProxmoxDesktop/3.0.1 (Windows; WinUI 3; .NET 10; win-x64)", userAgent);
+        Assert.Equal("ProxmoxDesktop/3.1.0 (Windows; WinUI 3; .NET 10; win-x64)", userAgent);
     }
 
     [Fact]

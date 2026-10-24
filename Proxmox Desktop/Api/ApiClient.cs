@@ -18,7 +18,7 @@ public sealed class ApiClient : IApiClient
     private const string Sentinel403 = "__403__";
     private const int    RetryCount  = 2;
     private const string ClientUserAgent =
-        "ProxmoxDesktop/3.0.1 (Windows; WinUI 3; .NET 10; win-x64)";
+        "ProxmoxDesktop/3.1.0 (Windows; WinUI 3; .NET 10; win-x64)";
 
     private readonly HttpClient         _http;
     private readonly bool _skipSslVerification;
@@ -263,7 +263,7 @@ public sealed class ApiClient : IApiClient
     {
         if (machine.IsLxc) return null;
         var data = new Dictionary<string, string>();
-        if (!string.IsNullOrEmpty(proxy)) data["proxy"] = proxy!;
+        data["proxy"] = string.IsNullOrWhiteSpace(proxy) ? Host : proxy;
         var raw = await PostAsync(
             $"nodes/{machine.NodeName}/qemu/{machine.Vmid}/spiceproxy", data, ct);
         if (raw is null or Sentinel403) return null;
