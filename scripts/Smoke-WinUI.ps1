@@ -6,6 +6,13 @@ $ErrorActionPreference = 'Stop'
 Add-Type -AssemblyName UIAutomationClient
 Add-Type -AssemblyName UIAutomationTypes
 $path = (Resolve-Path -LiteralPath $ExecutablePath).Path
+foreach ($view in @('LoginWindow', 'MainWindow', 'ConsoleWindow')) {
+    $viewPath = Join-Path (Split-Path $path) "Views/$view.xbf"
+    if (!(Test-Path -LiteralPath $viewPath)) {
+        Write-Output "::error title=WinUI publication::Missing compiled view: Views/$view.xbf"
+        throw "Missing compiled native resource: Views/$view.xbf"
+    }
+}
 $startupLog = Join-Path ([IO.Path]::GetTempPath()) ("proxmox-startup-" + [Guid]::NewGuid().ToString('N') + '.log')
 $env:PROXMOX_STARTUP_LOG = $startupLog
 $app = Start-Process -FilePath $path -WorkingDirectory (Split-Path $path) -PassThru

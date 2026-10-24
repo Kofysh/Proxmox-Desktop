@@ -34,4 +34,14 @@
     <Page Include="Views\*.xaml" />
     <Content Include="..\Resources\Icons\default-icon.ico" Link="Assets\App.ico" CopyToOutputDirectory="PreserveNewest" CopyToPublishDirectory="PreserveNewest" />
   </ItemGroup>
+  <!-- Unpackaged publication must retain the subdirectory used by LoadComponent's ms-appx URI. -->
+  <Target Name="PublishNativeViewResources" AfterTargets="Publish">
+    <ItemGroup>
+      <_CompiledNativeView Include="$(XamlGeneratedOutputPath)Views\**\*.xbf" />
+    </ItemGroup>
+    <Error Condition="'@(_CompiledNativeView)' == ''" Text="The compiled native WinUI view resources were not generated." />
+    <Copy SourceFiles="@(_CompiledNativeView)"
+          DestinationFiles="@(_CompiledNativeView->'$(PublishDir)Views\%(RecursiveDir)%(Filename)%(Extension)')"
+          SkipUnchangedFiles="true" />
+  </Target>
 </Project>
