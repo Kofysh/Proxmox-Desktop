@@ -3,7 +3,7 @@ using ProxmoxDesktop.Api.Models;
 
 namespace ProxmoxDesktop.Views;
 
-public partial class ConsoleWindow : Window
+public partial class ConsoleWindow : Wpf.Ui.Controls.UiWindow
 {
     private readonly string _url;
     public ConsoleWindow(MachineData machine, string url)
@@ -15,8 +15,17 @@ public partial class ConsoleWindow : Window
         Height = 780;
         Loaded += async (_, _) =>
         {
-            await ConsoleWebView.EnsureCoreWebView2Async();
-            ConsoleWebView.CoreWebView2.Navigate(_url);
+            try
+            {
+                await ConsoleWebView.EnsureCoreWebView2Async();
+                ConsoleWebView.CoreWebView2.Navigate(_url);
+            }
+            catch
+            {
+                new FluentDialog(this, "Console unavailable",
+                    "The embedded console could not start. Check that Microsoft Edge WebView2 Runtime is installed, then reopen the console.").ShowDialog();
+                Close();
+            }
         };
     }
 }

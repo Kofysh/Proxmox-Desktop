@@ -5,7 +5,7 @@ using ProxmoxDesktop.ViewModels;
 
 namespace ProxmoxDesktop.Views;
 
-public partial class LoginWindow : Window
+public partial class LoginWindow : Wpf.Ui.Controls.UiWindow
 {
     public LoginViewModel ViewModel { get; }
     private readonly Action<IApiClient>? _onConnected;
