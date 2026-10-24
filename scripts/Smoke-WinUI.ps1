@@ -41,7 +41,12 @@ try {
     $toggle = $mode.GetCurrentPattern([System.Windows.Automation.TogglePattern]::Pattern)
     $toggle.Toggle()
     Start-Sleep -Milliseconds 300
-    foreach ($id in @('TokenId', 'TokenSecret')) { $null = Find-Control $id }
+    foreach ($id in @('TokenId', 'TokenSecret')) {
+        $field = Find-Control $id
+        if ($field.Current.IsOffscreen) { throw "Token control '$id' is not visible after switching mode." }
+    }
+    $toggle.Toggle()
+    Start-Sleep -Milliseconds 300
     # Optional screenshot for human visual review; it is not a visual assertion.
     try {
         Add-Type -AssemblyName System.Drawing
@@ -55,6 +60,10 @@ try {
         } finally { $graphics.Dispose(); $bitmap.Dispose() }
     } catch { Write-Warning "Screenshot capture unavailable: $($_.Exception.Message)" }
     Write-Host 'Native WinUI startup, login controls, button bounds and token mode passed.'
+} catch {
+    $diagnostic = $_.Exception.Message.Replace('%', '%25').Replace("`r", '%0D').Replace("`n", '%0A')
+    Write-Output "::error title=Native WinUI smoke test::$diagnostic"
+    throw
 } finally {
     if (!$app.HasExited) {
         $null = $app.CloseMainWindow()
