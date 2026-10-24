@@ -50,6 +50,15 @@
                     </StackPanel>
                 </Grid>
                 <StackPanel Grid.Row="2" Spacing="12">
+                    <StackPanel Orientation="Horizontal" Spacing="8">
+                        <ToggleButton x:Name="BulkMode" Content="Select machines" Click="BulkMode_Click" AutomationProperties.AutomationId="BulkMode"/>
+                        <StackPanel x:Name="BulkToolbar" Orientation="Horizontal" Spacing="8" Visibility="Collapsed">
+                            <ComboBox x:Name="BulkAction" SelectedIndex="0" AutomationProperties.AutomationId="BulkAction"><ComboBoxItem Content="Start" Tag="start"/><ComboBoxItem Content="Shut down" Tag="shutdown"/><ComboBoxItem Content="Restart" Tag="reboot"/><ComboBoxItem Content="Force stop" Tag="stop"/></ComboBox>
+                            <Button x:Name="BulkSubmit" Content="Apply to selection" Click="BulkSubmit_Click" AutomationProperties.AutomationId="BulkSubmit"/>
+                            <Button Content="Cancel remaining" Click="BulkCancel_Click" Visibility="{Binding IsBulkRunning, Converter={StaticResource BoolVisibility}}"/>
+                            <TextBlock x:Name="BulkCount" VerticalAlignment="Center"/>
+                        </StackPanel>
+                    </StackPanel>
                     <ScrollViewer HorizontalScrollBarVisibility="Auto" HorizontalScrollMode="Enabled" VerticalScrollMode="Disabled" VerticalScrollBarVisibility="Disabled">
                         <StackPanel Orientation="Horizontal" Spacing="12" Padding="0,0,0,8">
                             <ComboBox Header="Type" Width="145" SelectedIndex="{Binding TypeFilterIndex, Mode=TwoWay}"><ComboBoxItem Content="All types"/><ComboBoxItem Content="Virtual machines"/><ComboBoxItem Content="Containers"/></ComboBox>
@@ -64,7 +73,7 @@
                     <ProgressBar IsIndeterminate="True" Visibility="{Binding IsLoading, Converter={StaticResource BoolVisibility}}"/>
                 </StackPanel>
                 <Grid Grid.Row="3">
-                    <ListView x:Name="MachineList" ItemsSource="{Binding FilteredMachines}" SelectionMode="None" IsItemClickEnabled="True" ItemClick="MachineList_ItemClick">
+                    <ListView x:Name="MachineList" ItemsSource="{Binding FilteredMachines}" SelectionMode="None" IsItemClickEnabled="True" ItemClick="MachineList_ItemClick" SelectionChanged="MachineList_SelectionChanged">
                         <ListView.ItemContainerStyle><Style TargetType="ListViewItem"><Setter Property="HorizontalContentAlignment" Value="Stretch"/><Setter Property="Padding" Value="0"/><Setter Property="Margin" Value="0,0,0,12"/></Style></ListView.ItemContainerStyle>
                         <ListView.ItemTemplate>
                             <DataTemplate>
@@ -150,22 +159,21 @@
                     </NavigationView.MenuItems>
                     <Grid Padding="0,12,0,0">
                         <Grid x:Name="ConsolePanel" RowSpacing="12">
-                            <Grid.RowDefinitions><RowDefinition Height="Auto"/><RowDefinition Height="Auto"/><RowDefinition Height="*"/></Grid.RowDefinitions>
-                            <StackPanel Spacing="6">
-                                <TextBlock Text="xterm.js terminal" Style="{ThemeResource SubtitleTextBlockStyle}"/>
-                                <TextBlock Text="{Binding SelectedMachine.TerminalHint}" TextWrapping="Wrap" Foreground="{ThemeResource TextFillColorSecondaryBrush}" Style="{ThemeResource CaptionTextBlockStyle}"/>
-                            </StackPanel>
-                            <InfoBar x:Name="MachineConsoleNotice" AutomationProperties.AutomationId="MachineConsoleNotice" Grid.Row="1" IsClosable="False" Severity="Informational"/>
-                            <ContentControl x:Name="ConsoleHost" Grid.Row="2" HorizontalContentAlignment="Stretch" VerticalContentAlignment="Stretch"/>
+                            <Grid.RowDefinitions><RowDefinition Height="Auto"/><RowDefinition Height="*"/></Grid.RowDefinitions>
+                            <InfoBar x:Name="MachineConsoleNotice" AutomationProperties.AutomationId="MachineConsoleNotice" IsClosable="False" Severity="Informational"/>
+                            <ContentControl x:Name="ConsoleHost" Grid.Row="1" HorizontalContentAlignment="Stretch" VerticalContentAlignment="Stretch"/>
                         </Grid>
                         <ScrollViewer x:Name="SummaryPanel" Visibility="Collapsed" VerticalScrollBarVisibility="Auto">
-                            <StackPanel DataContext="{Binding SelectedMachine}" Spacing="16" Padding="0,0,12,12">
+                            <StackPanel Spacing="16" Padding="0,0,12,12">
+                            <StackPanel DataContext="{Binding SelectedMachine}" Spacing="16">
                                 <Border Style="{StaticResource CardStyle}">
                                     <StackPanel Spacing="8"><TextBlock Text="Machine" Style="{ThemeResource SubtitleTextBlockStyle}"/><TextBlock Text="{Binding Name}"/><TextBlock Text="{Binding IdentityText}"/><TextBlock Text="{Binding LocationText}"/><TextBlock Text="{Binding Status}" Foreground="{Binding Status, Converter={StaticResource StatusBrush}}"/></StackPanel>
                                 </Border>
                                 <Border Style="{StaticResource CardStyle}">
                                     <StackPanel Spacing="8"><TextBlock Text="Live resources" Style="{ThemeResource SubtitleTextBlockStyle}"/><TextBlock Text="{Binding CpuText}"/><TextBlock Text="{Binding MemoryText}"/><TextBlock Text="{Binding UptimeText}"/><TextBlock Text="{Binding Tags}" TextWrapping="Wrap"/></StackPanel>
                                 </Border>
+                            </StackPanel>
+                            <ContentControl x:Name="HistoryHost" HorizontalContentAlignment="Stretch"/>
                             </StackPanel>
                         </ScrollViewer>
                     </Grid>

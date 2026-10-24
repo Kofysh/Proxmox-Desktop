@@ -16,6 +16,7 @@ public sealed partial class MainWindow : Window
     private bool _closed;
     private ConsoleView? _consoleView;
     private MachineData? _displayedMachine;
+    private HistoryView? _historyView;
 
     public MainWindow(ApiClient api)
     {
@@ -24,6 +25,10 @@ public sealed partial class MainWindow : Window
         InitializeComponent();
         Root.DataContext = _vm;
         WindowChrome.Apply(this, TitleBarDragRegion, 1400, 900);
+        _vm.ConfirmBulkPowerAction = (machines, action) => ShowDialogAsync("Confirm group action",
+            $"{action.ToUpperInvariant()} on {machines.Count} selected machine(s)?\n\n" +
+            string.Join("\n", machines.Select(m => $"{m.Name} · {m.ServerName} · {m.NodeName} · {(m.IsLxc ? "LXC" : "VM")} {m.Vmid}")) +
+            (action == "stop" ? "\n\nUnsaved data may be lost." : ""), true);
         _vm.ConfirmPowerAction = async (machine, action) => await ShowDialogAsync(
             "Confirm power action",
             $"{action.ToUpperInvariant()} {machine.Name} (VMID {machine.Vmid}) on {machine.ServerName}?" +
@@ -43,7 +48,7 @@ public sealed partial class MainWindow : Window
         {
             if (args.PropertyName == nameof(MainViewModel.SelectedMachine)) UpdateMachineDetails();
         };
-        Closed += (_, _) => { _closed = true; CloseConsole(); _vm.Dispose(); };
+        Closed += (_, _) => { _closed = true; CloseConsole(); CloseHistory(); _vm.Dispose(); };
     }
 
     private async Task<bool> ShowDialogAsync(string title, string message, bool confirm = false)
@@ -92,6 +97,12 @@ public sealed partial class MainWindow : Window
 
     private async Task OpenMachineAsync(MachineData machine)
     {
+        if (BulkMode.IsChecked == true)
+        {
+            if (MachineList.SelectedItems.Contains(machine)) MachineList.SelectedItems.Remove(machine);
+            else MachineList.SelectedItems.Add(machine);
+            return;
+        }
         if (_vm.SelectedMachine is { } selected && MainViewModel.SameMachine(machine, selected) && _consoleView is not null) return;
         _vm.CloseMachine();
         MachineNavigation.SelectedItem = MachineConsoleTab;
@@ -117,6 +128,7 @@ public sealed partial class MainWindow : Window
     private void UpdateMachineDetails()
     {
         var machine = _vm.SelectedMachine;
+        if (machine is null || _displayedMachine is null || !MainViewModel.SameMachine(machine, _displayedMachine)) CloseHistory();
         if (machine is null || _displayedMachine is null || !MainViewModel.SameMachine(machine, _displayedMachine) || !machine.IsRunning)
             CloseConsole();
         var started = machine is { IsRunning: true } && _displayedMachine is { IsRunning: false };
@@ -131,6 +143,7 @@ public sealed partial class MainWindow : Window
         var details = (args.SelectedItem as NavigationViewItem)?.Tag?.ToString() == "Details";
         ConsolePanel.Visibility = details ? Visibility.Collapsed : Visibility.Visible;
         SummaryPanel.Visibility = details ? Visibility.Visible : Visibility.Collapsed;
+        if (details) OpenHistory();
     }
     private async void ReconnectConsole_Click(object sender, RoutedEventArgs e) => await ReloadConsoleAsync();
     private async Task ReloadConsoleAsync()

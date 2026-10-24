@@ -7,7 +7,7 @@ using ProxmoxDesktop.Api.Models;
 
 namespace ProxmoxDesktop.Api;
 
-public sealed class ApiClient : IApiClient
+public sealed partial class ApiClient : IApiClient
 {
     private static readonly JsonSerializerOptions _json = new()
     {
@@ -199,8 +199,9 @@ public sealed class ApiClient : IApiClient
         string path, CancellationToken ct = default)
     {
         var json = await GetAsync(path, ct);
-        if (json == Sentinel403) return [];
-        return JsonSerializer.Deserialize<PveListResponse<Dictionary<string, JsonElement>>>(json, _json)?.Data ?? [];
+        if (json == Sentinel403) throw new UnauthorizedAccessException("Permission denied. Your account cannot read these resources.");
+        return JsonSerializer.Deserialize<PveListResponse<Dictionary<string, JsonElement>>>(json, _json)?.Data
+            ?? throw new InvalidOperationException("The server returned an invalid resource list.");
     }
 
     public async Task<List<MachineData>> GetAllMachinesAsync(CancellationToken ct = default)

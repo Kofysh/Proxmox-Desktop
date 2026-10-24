@@ -1,7 +1,7 @@
 <UserControl x:Class="ProxmoxDesktop.Views.ConsoleView"
     xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
     xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
-    AutomationProperties.AutomationId="EmbeddedConsole" AutomationProperties.Name="xterm.js console">
+    AutomationProperties.AutomationId="EmbeddedConsole" AutomationProperties.Name="Console">
     <Grid x:Name="Root" RequestedTheme="Dark" Loaded="Root_Loaded">
         <Grid.RowDefinitions><RowDefinition Height="Auto"/><RowDefinition Height="*"/></Grid.RowDefinitions>
         <InfoBar x:Name="ConsoleError" Severity="Error" Title="Console unavailable" IsClosable="False"/>

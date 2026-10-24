@@ -20,6 +20,8 @@ public partial class MainViewModel : ObservableObject, IDisposable
     /// <summary>One entry per connected Proxmox cluster.</summary>
     public ObservableCollection<ServerConnection> Connections { get; } = [];
     public ActivityLogService Activity { get; }
+    [ObservableProperty] private bool isBulkRunning;
+    private CancellationTokenSource? _bulkCancellation;
     private readonly IUiDispatcher? _dispatcher;
 
     [ObservableProperty] private ObservableCollection<MachineData> machines         = [];
@@ -159,7 +161,7 @@ public partial class MainViewModel : ObservableObject, IDisposable
     [RelayCommand]
     public async Task PowerActionAsync(PowerActionArgs args)
     {
-        if (_disposed || args.Machine.IsLocked) return;
+        if (_disposed || IsBulkRunning || args.Machine.IsLocked) return;
         if (args.Action is "stop" or "reset" or "shutdown" or "reboot"
             && (ConfirmPowerAction is null || !await ConfirmPowerAction(args.Machine, args.Action))) return;
         var api = ApiFor(args.Machine);
@@ -190,6 +192,36 @@ public partial class MainViewModel : ObservableObject, IDisposable
             OnNotify?.Invoke(StatusMessage);
         }
     }
+
+    public Func<IReadOnlyList<MachineData>, string, Task<bool>>? ConfirmBulkPowerAction { get; set; }
+
+    public async Task<IReadOnlyList<BulkPowerResult>> BulkActionAsync(IEnumerable<MachineData> selected, string action)
+    {
+        if (_disposed || IsBulkRunning) return [];
+        var machines = selected.DistinctBy(m => (m.ServerName, m.NodeName, m.Type, m.Vmid)).ToArray();
+        if (machines.Length == 0) return [];
+        IsBulkRunning = true;
+        using var cancellation = CancellationTokenSource.CreateLinkedTokenSource(_cts.Token);
+        _bulkCancellation = cancellation;
+        try
+        {
+            if (ConfirmBulkPowerAction is null || !await ConfirmBulkPowerAction(machines, action)) return [];
+            // Resolve the latest inventory after confirmation; removed machines must never receive a request.
+            var current = machines.Select(m => Machines.FirstOrDefault(n => SameMachine(n, m)) ?? m with { Lock = "unavailable" }).ToArray();
+            var results = await BulkPowerService.ExecuteAsync(current, action, async (machine, command, ct) =>
+            {
+                var api = ApiFor(machine);
+                return api is null ? PowerResult.Error : await api.PowerActionAsync(machine, command, ct: ct);
+            }, cancellation.Token);
+            foreach (var result in results)
+                Activity.Info($"{action}: {result.Machine.Name} — {result.Outcome}", result.Machine.IdentityText);
+            await RefreshAsync();
+            return results;
+        }
+        finally { _bulkCancellation = null; IsBulkRunning = false; }
+    }
+
+    public void CancelBulk() => _bulkCancellation?.Cancel();
 
     // Convenience per-machine commands (used by the list/DataGrid view)
     [RelayCommand] public Task Start(MachineData m)     => PowerActionAsync(new PowerActionArgs(m, "start"));
