@@ -148,7 +148,7 @@
                 <NavigationView x:Name="MachineNavigation" Grid.Row="2" PaneDisplayMode="Top" IsBackButtonVisible="Collapsed" IsSettingsVisible="False" IsPaneToggleButtonVisible="False" SelectionChanged="MachineNavigation_SelectionChanged">
                     <NavigationView.MenuItems>
                         <NavigationViewItem x:Name="MachineConsoleTab" AutomationProperties.AutomationId="MachineConsoleTab" Content="Console" Tag="Console" IsSelected="True"><NavigationViewItem.Icon><SymbolIcon Symbol="Video"/></NavigationViewItem.Icon></NavigationViewItem>
-                        <NavigationViewItem AutomationProperties.AutomationId="MachineSummaryTab" Content="Details" Tag="Details"><NavigationViewItem.Icon><SymbolIcon Symbol="Info"/></NavigationViewItem.Icon></NavigationViewItem>
+                        <NavigationViewItem AutomationProperties.AutomationId="MachineSummaryTab" Content="Details" Tag="Details"><NavigationViewItem.Icon><SymbolIcon Symbol="Document"/></NavigationViewItem.Icon></NavigationViewItem>
                     </NavigationView.MenuItems>
                     <Grid Padding="0,12,0,0">
                         <Grid x:Name="ConsolePanel" RowSpacing="12">
