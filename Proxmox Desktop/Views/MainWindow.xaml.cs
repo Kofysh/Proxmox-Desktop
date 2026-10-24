@@ -30,9 +30,9 @@ public sealed partial class MainWindow : Window
         _vm.OnLogout += SignOut;
         _vm.OnNotify += async message => await ShowDialogAsync("Proxmox Desktop", message);
         _vm.OnRequestAddServer += () => App.OpenLogin(AddConnection);
-        _vm.OnOpenConsole += (machine, url) =>
+        _vm.OnOpenConsole += (machine, session) =>
         {
-            var window = new ConsoleWindow(machine, url);
+            var window = new ConsoleWindow(machine, session);
             App.Track(window);
             window.Activate();
         };

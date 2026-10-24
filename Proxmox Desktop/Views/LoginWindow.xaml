@@ -41,7 +41,7 @@
                         <TextBox AutomationProperties.AutomationId="TokenId" Header="API token ID" PlaceholderText="user@realm!tokenid" Text="{Binding TokenId, Mode=TwoWay, UpdateSourceTrigger=PropertyChanged}"/>
                         <PasswordBox x:Name="TokenSecretInput" AutomationProperties.AutomationId="TokenSecret" Header="API token secret" PasswordChanged="TokenSecretInput_Changed" PasswordRevealMode="Peek"/>
                     </StackPanel>
-                    <CheckBox Content="Ignore SSL certificate validation" IsChecked="{Binding SkipSsl, Mode=TwoWay}"/>
+                    <CheckBox AutomationProperties.AutomationId="SkipSsl" Content="Ignore SSL certificate validation" IsChecked="{Binding SkipSsl, Mode=TwoWay}"/>
                 </StackPanel>
             </ScrollViewer>
             <StackPanel Grid.Row="2" Spacing="12" Margin="0,16,0,0">

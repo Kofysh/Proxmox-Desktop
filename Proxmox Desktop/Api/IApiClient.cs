@@ -11,6 +11,6 @@ public interface IApiClient : IDisposable
     Task<List<NodeData>>    GetNodesAsync(CancellationToken ct = default);
     Task<List<MachineData>> GetAllMachinesAsync(CancellationToken ct = default);
     Task<PowerResult>       PowerActionAsync(MachineData machine, string action, bool hibernate = false, CancellationToken ct = default);
-    Task<string?>           GetConsoleUrlAsync(MachineData machine, string consoleType, CancellationToken ct = default);
+    Task<ConsoleSession>    CreateConsoleSessionAsync(MachineData machine, string consoleType, CancellationToken ct = default);
     Task<SpiceObject?>      GetSpiceConfigAsync(MachineData machine, string? proxy = null, CancellationToken ct = default);
 }

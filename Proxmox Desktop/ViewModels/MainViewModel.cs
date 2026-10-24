@@ -198,9 +198,16 @@ public partial class MainViewModel : ObservableObject, IDisposable
     {
         var api = ApiFor(args.Machine);
         if (api is null) return;
-        var url = await api.GetConsoleUrlAsync(args.Machine, args.ConsoleType);
-        if (url is not null) OnOpenConsole?.Invoke(args.Machine, url);
-        else { OnNotify?.Invoke("Cannot open console."); Activity.Warning($"Console failed: {args.Machine.Name}"); }
+        try
+        {
+            var session = await api.CreateConsoleSessionAsync(args.Machine, args.ConsoleType);
+            OnOpenConsole?.Invoke(args.Machine, session);
+        }
+        catch (InvalidOperationException ex)
+        {
+            OnNotify?.Invoke(ex.Message);
+            Activity.Warning($"Console failed: {args.Machine.Name}");
+        }
     }
 
     [RelayCommand]
@@ -312,7 +319,7 @@ public partial class MainViewModel : ObservableObject, IDisposable
             ? Task.FromResult(action()) : _dispatcher.InvokeAsync(action);
 
     public Func<MachineData, string, Task<bool>>? ConfirmPowerAction { get; set; }
-    public event Action<MachineData, string>? OnOpenConsole;
+    public event Action<MachineData, ConsoleSession>? OnOpenConsole;
     public event Action<SpiceObject>?         OnOpenSpice;
     public event Action?                      OnLogout;
     public event Action?                      OnRequestAddServer;

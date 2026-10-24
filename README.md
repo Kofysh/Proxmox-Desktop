@@ -26,6 +26,7 @@ The project is built with **.NET 10**, **WinUI 3**, **Windows App SDK**, **MVVM*
 - VM and LXC overview with status, node, VMID and resource information.
 - Quick power actions: start, stop, restart, suspend, resume and reset.
 - Integrated NoVNC and xterm.js web consoles through WebView2.
+- Embedded web consoles use a password-authenticated Proxmox session. API-token connections support API operations but must reconnect with a username, password and realm to use these consoles.
 - SPICE console support through Virt-Viewer.
 - Activity logging and visible connection diagnostics.
 - Dedicated application User-Agent and standard API request headers.

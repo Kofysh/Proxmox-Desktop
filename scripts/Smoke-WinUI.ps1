@@ -1,6 +1,7 @@
 param(
     [Parameter(Mandatory = $true)][string]$ExecutablePath,
-    [string]$ScreenshotPath = "output/validation/login.png"
+    [string]$ScreenshotPath = "output/validation/login.png",
+    [switch]$TestConsole
 )
 $ErrorActionPreference = 'Stop'
 Add-Type -AssemblyName UIAutomationClient
@@ -77,6 +78,9 @@ try {
         } finally { $graphics.Dispose(); $bitmap.Dispose() }
     } catch { Write-Warning "Screenshot capture unavailable: $($_.Exception.Message)" }
     Write-Host 'Native WinUI startup, login controls, button bounds and token mode passed.'
+    if ($TestConsole) {
+        & "$PSScriptRoot/Smoke-Console.ps1" -App $app -LoginWindow $window
+    }
 } catch {
     $failureMessage = $_.Exception.Message
     if (Test-Path -LiteralPath $startupLog) { $failureMessage += "`n" + (Get-Content -LiteralPath $startupLog -Raw) }

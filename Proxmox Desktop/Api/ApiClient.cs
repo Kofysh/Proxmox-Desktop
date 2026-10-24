@@ -18,9 +18,10 @@ public sealed class ApiClient : IApiClient
     private const string Sentinel403 = "__403__";
     private const int    RetryCount  = 2;
     private const string ClientUserAgent =
-        "ProxmoxDesktop/3.0.0 (Windows; WinUI 3; .NET 10; win-x64)";
+        "ProxmoxDesktop/3.0.1 (Windows; WinUI 3; .NET 10; win-x64)";
 
     private readonly HttpClient         _http;
+    private readonly bool _skipSslVerification;
     private DataTicket?         _ticket;
     private ApiTokenCredential? _apiToken;
     private bool                _disposed;
@@ -39,6 +40,7 @@ public sealed class ApiClient : IApiClient
     // Allows transport-level regression tests without a live Proxmox server.
     internal ApiClient(ServerInfo info, HttpMessageHandler handler)
     {
+        _skipSslVerification = info.SkipSslVerification;
         _http = new HttpClient(handler)
         {
             BaseAddress = new Uri($"https://{info.Host}:{info.Port}/api2/json/"),
@@ -235,36 +237,25 @@ public sealed class ApiClient : IApiClient
         };
     }
 
-    public async Task<string?> GetConsoleUrlAsync(
+    public Task<ConsoleSession> CreateConsoleSessionAsync(
         MachineData machine, string consoleType, CancellationToken ct = default)
     {
+        ct.ThrowIfCancellationRequested();
         EnsureAuthenticated();
-        var type   = machine.IsLxc ? "lxc" : "qemu";
-        var server = _http.BaseAddress!.Host;
-        var port   = _http.BaseAddress.Port;
+        if (_ticket is null)
+            throw new InvalidOperationException("Embedded consoles require a Proxmox password session. Sign in with your username, password and realm instead of an API token.");
+        if (consoleType is not ("novnc" or "xtermjs"))
+            throw new ArgumentException("Unsupported console viewer.", nameof(consoleType));
 
-        var raw = await PostAsync(
-            $"nodes/{machine.NodeName}/{type}/{machine.Vmid}/vncproxy",
-            new Dictionary<string, string> { ["websocket"] = "1" }, ct);
-
-        if (raw is null or Sentinel403) return null;
-
-        var resp = JsonSerializer.Deserialize<PveResponse<VncTicketData>>(raw, _json);
-        if (resp?.Data is null) return null;
-
-        var vncTicket = Uri.EscapeDataString(resp.Data.Ticket ?? string.Empty);
-        var vmName    = Uri.EscapeDataString(machine.Name);
-        var vmType    = machine.IsLxc ? "lxc" : "kvm";
-
-        if (_apiToken is not null)
-            return consoleType == "xtermjs"
-                ? $"https://{server}:{port}/?console=xtermjs&vmid={machine.Vmid}&vmname={vmName}&node={machine.NodeName}&resize=1&cmd="
-                : $"https://{server}:{port}/?console={vmType}&novnc=1&vmid={machine.Vmid}&vmname={vmName}&node={machine.NodeName}&resize=scale&autoconnect=1&path=api2/json/nodes/{machine.NodeName}/{type}/{machine.Vmid}/vncwebsocket&vncticket={vncTicket}";
-
-        var authTicket = Uri.EscapeDataString(_ticket!.Ticket);
-        return consoleType == "xtermjs"
-            ? $"https://{server}:{port}/?console=xtermjs&vmid={machine.Vmid}&vmname={vmName}&node={machine.NodeName}&resize=1&cmd=#pve_data=token_ticket={vncTicket}"
-            : $"https://{server}:{port}/?console={vmType}&novnc=1&vmid={machine.Vmid}&vmname={vmName}&node={machine.NodeName}&resize=scale&autoconnect=1&path=api2/json/nodes/{machine.NodeName}/{type}/{machine.Vmid}/vncwebsocket&vncticket={vncTicket}&PVEAuthCookie={authTicket}";
+        // Match PVE.Utils.openVNCViewer / Proxmox.Utils.openXtermJsViewer.
+        // The Proxmox page creates its own VNC/terminal proxy and WebSocket ticket.
+        // Its first HTTP request MUST carry PVEAuthCookie so pveproxy can render
+        // the authenticated username and CSRF token into the console page.
+        var query = $"console={(machine.IsLxc ? "lxc" : "kvm")}&{consoleType}=1" +
+            $"&vmid={machine.Vmid}&vmname={Uri.EscapeDataString(machine.Name)}" +
+            $"&node={Uri.EscapeDataString(machine.NodeName)}&resize=scale";
+        var url = new Uri(_http.BaseAddress!, "/?" + query);
+        return Task.FromResult(new ConsoleSession(url, _ticket.Ticket, _skipSslVerification));
     }
 
     public async Task<SpiceObject?> GetSpiceConfigAsync(
@@ -413,12 +404,6 @@ public sealed class ApiClient : IApiClient
         if (_disposed) return;
         _http.Dispose();
         _disposed = true;
-    }
-
-    private sealed class VncTicketData
-    {
-        [System.Text.Json.Serialization.JsonPropertyName("ticket")]
-        public string? Ticket { get; init; }
     }
 
     private sealed class ProxmoxVersion

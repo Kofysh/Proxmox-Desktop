@@ -87,10 +87,10 @@ jobs:
             -p:WindowsAppSDKSelfContained=true `
             -o output/portable
 
-      - name: Verify native WinUI startup and login controls
+      - name: Verify native WinUI startup, login and VM/LXC console authentication
         if: steps.resolve.outputs.proceed == 'true'
         shell: powershell
-        run: ./scripts/Smoke-WinUI.ps1 -ExecutablePath output/portable/ProxmoxDesktop.exe
+        run: ./scripts/Smoke-WinUI.ps1 -ExecutablePath output/portable/ProxmoxDesktop.exe -TestConsole
 
       - name: Install Inno Setup
         if: steps.resolve.outputs.proceed == 'true'

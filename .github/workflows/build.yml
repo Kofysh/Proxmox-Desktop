@@ -32,9 +32,9 @@ jobs:
         run: ./scripts/Build-WinUI.ps1 -Mode Build
       - name: Publish self-contained Windows application
         run: ./scripts/Build-WinUI.ps1 -Mode Publish
-      - name: Native login UI smoke test
+      - name: Native login and authenticated VM/LXC console smoke test
         shell: powershell
-        run: ./scripts/Smoke-WinUI.ps1 -ExecutablePath output/ProxmoxDesktop/ProxmoxDesktop.exe
+        run: ./scripts/Smoke-WinUI.ps1 -ExecutablePath output/ProxmoxDesktop/ProxmoxDesktop.exe -TestConsole
       - name: Upload Windows build and validation artifacts
         if: always()
         uses: actions/upload-artifact@v5
