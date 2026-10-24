@@ -6,6 +6,10 @@ $ErrorActionPreference = 'Stop'
 Add-Type -AssemblyName UIAutomationClient
 Add-Type -AssemblyName UIAutomationTypes
 $path = (Resolve-Path -LiteralPath $ExecutablePath).Path
+if (!(Test-Path -LiteralPath (Join-Path (Split-Path $path) 'App.xbf'))) {
+    Write-Output '::error title=WinUI publication::Missing compiled application resources: App.xbf'
+    throw 'Missing compiled application resources: App.xbf'
+}
 foreach ($view in @('LoginWindow', 'MainWindow', 'ConsoleWindow')) {
     $viewPath = Join-Path (Split-Path $path) "Views/$view.xbf"
     if (!(Test-Path -LiteralPath $viewPath)) {

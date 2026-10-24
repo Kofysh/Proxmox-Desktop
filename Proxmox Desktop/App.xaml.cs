@@ -16,16 +16,25 @@ public partial class App : Application
 
     protected override void OnLaunched(LaunchActivatedEventArgs args)
     {
-        try { OpenLogin(); }
+        try
+        {
+            WriteStartupDiagnostic($"Application resource entries: {Resources.Count}; merged dictionaries: {Resources.MergedDictionaries.Count}; converters available: {Resources.ContainsKey("Not")}");
+            OpenLogin();
+        }
         catch (Exception ex) { RecordStartupFailure(ex); throw; }
     }
 
     // Only enabled by the isolated CI smoke test. No credentials are submitted in that test.
     private static void RecordStartupFailure(Exception exception, string? nativeMessage = null)
     {
+        WriteStartupDiagnostic($"{nativeMessage}\n{exception}");
+    }
+
+    private static void WriteStartupDiagnostic(string message)
+    {
         var path = Environment.GetEnvironmentVariable("PROXMOX_STARTUP_LOG");
         if (string.IsNullOrWhiteSpace(path)) return;
-        try { System.IO.File.AppendAllText(path, $"{nativeMessage}\n{exception}\n"); }
+        try { System.IO.File.AppendAllText(path, message + "\n"); }
         catch { }
     }
 

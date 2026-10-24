@@ -22,7 +22,6 @@
     <RuntimeIdentifier>win-x64</RuntimeIdentifier>
     <SelfContained>true</SelfContained>
     <PublishSingleFile>false</PublishSingleFile>
-    <EnableDefaultPageItems>false</EnableDefaultPageItems>
   </PropertyGroup>
   <ItemGroup>
     <PackageReference Include="Microsoft.WindowsAppSDK" Version="1.8.260921001" />
@@ -31,17 +30,16 @@
     <PackageReference Include="System.Security.Cryptography.ProtectedData" Version="10.0.12" />
   </ItemGroup>
   <ItemGroup>
-    <Page Include="Views\*.xaml" />
     <Content Include="..\Resources\Icons\default-icon.ico" Link="Assets\App.ico" CopyToOutputDirectory="PreserveNewest" CopyToPublishDirectory="PreserveNewest" />
   </ItemGroup>
   <!-- Unpackaged publication must retain the subdirectory used by LoadComponent's ms-appx URI. -->
-  <Target Name="PublishNativeViewResources" AfterTargets="Publish">
+  <Target Name="PublishNativeXamlResources" AfterTargets="Publish">
     <ItemGroup>
-      <_CompiledNativeView Include="$(XamlGeneratedOutputPath)Views\**\*.xbf" />
+      <_CompiledNativeView Include="$(XamlGeneratedOutputPath)**\*.xbf" />
     </ItemGroup>
     <Error Condition="'@(_CompiledNativeView)' == ''" Text="The compiled native WinUI view resources were not generated." />
     <Copy SourceFiles="@(_CompiledNativeView)"
-          DestinationFiles="@(_CompiledNativeView->'$(PublishDir)Views\%(RecursiveDir)%(Filename)%(Extension)')"
+          DestinationFiles="@(_CompiledNativeView->'$(PublishDir)%(RecursiveDir)%(Filename)%(Extension)')"
           SkipUnchangedFiles="true" />
   </Target>
 </Project>
