@@ -62,6 +62,10 @@ public partial class MainViewModel : ObservableObject, IDisposable
     partial void OnSelectedNodeChanged(string? value) => ApplyFilter();
     partial void OnSelectedTagChanged(string? value)  => ApplyFilter();
     partial void OnSelectedConnectionChanged(ServerConnection? value) { SelectedNode = null; ApplyFilter(); }
+    partial void OnSelectedMachineChanged(MachineData? value)
+    {
+        if (value is null || !value.IsRunning) _consoleRequestVersion++;
+    }
 
     public MainViewModel(ApiClient api, int refreshSeconds = 60, IUiDispatcher? dispatcher = null)
     {

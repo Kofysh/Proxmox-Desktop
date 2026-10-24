@@ -15,19 +15,18 @@ public sealed partial class ConsoleView : UserControl, IDisposable
     private SpiceBridge? _bridge;
     private bool _closed;
     private bool _initializing;
-    public ConsoleView(ConsoleSession session)
+    public ConsoleView()
     {
-        _session = session;
         InitializeComponent();
         Unloaded += (_, _) => Dispose();
     }
 
-    public ConsoleView(SpiceObject spice, string? proxyOverride)
+    public ConsoleView(ConsoleSession session) : this() => _session = session;
+
+    public ConsoleView(SpiceObject spice, string? proxyOverride) : this()
     {
         _spice = spice;
         _proxyOverride = proxyOverride;
-        InitializeComponent();
-        Unloaded += (_, _) => Dispose();
     }
 
     private async void Root_Loaded(object sender, RoutedEventArgs e)

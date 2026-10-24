@@ -34,7 +34,7 @@ public sealed partial class MainWindow : Window
         _vm.OnRequestAddServer += () => App.OpenLogin(AddConnection);
         _vm.OnOpenConsole += (machine, session) =>
         {
-            if (_closed || _vm.SelectedMachine is not { } selected || !MainViewModel.SameMachine(machine, selected)) return;
+            if (_closed || _vm.SelectedMachine is not { IsRunning: true } selected || !MainViewModel.SameMachine(machine, selected)) return;
             CloseConsole();
             MachineConsoleNotice.IsOpen = false;
             _consoleView = new ConsoleView(session);
@@ -42,7 +42,7 @@ public sealed partial class MainWindow : Window
         };
         _vm.OnOpenSpice += (machine, cfg) =>
         {
-            if (_closed || _vm.SelectedMachine is not { } selected || !MainViewModel.SameMachine(machine, selected)) return;
+            if (_closed || _vm.SelectedMachine is not { IsRunning: true } selected || !MainViewModel.SameMachine(machine, selected)) return;
             CloseConsole();
             MachineConsoleNotice.IsOpen = false;
             _consoleView = new ConsoleView(cfg, SpiceProxyAddress.Text);
