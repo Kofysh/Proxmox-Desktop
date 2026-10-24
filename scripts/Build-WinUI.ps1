@@ -21,4 +21,10 @@ if ($env:GITHUB_STEP_SUMMARY) {
     $lines += '```'
     Add-Content -LiteralPath $env:GITHUB_STEP_SUMMARY -Value ($lines -join "`n") -Encoding utf8
 }
+if ($commandExit -ne 0) {
+    $diagnostic = @($commandOutput | ForEach-Object { $_.ToString() } | Where-Object { $_ -match '(?i)error|exception|failed' } | Select-Object -Last 10) -join "`n"
+    if (!$diagnostic) { $diagnostic = @($commandOutput | Select-Object -Last 10) -join "`n" }
+    $diagnostic = $diagnostic.Replace('%', '%25').Replace("`r", '%0D').Replace("`n", '%0A')
+    Write-Output "::error title=Native WinUI ${Mode}::$diagnostic"
+}
 exit $commandExit
