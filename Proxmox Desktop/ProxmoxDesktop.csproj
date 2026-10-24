@@ -24,7 +24,6 @@
     <PublishSingleFile>false</PublishSingleFile>
   </PropertyGroup>
   <ItemGroup>
-    <FrameworkReference Include="Microsoft.AspNetCore.App" />
     <PackageReference Include="Microsoft.WindowsAppSDK" Version="1.8.260921001" />
     <PackageReference Include="Microsoft.Windows.SDK.BuildTools" Version="10.0.26100.7175" />
     <PackageReference Include="CommunityToolkit.Mvvm" Version="8.4.2" />
@@ -32,7 +31,6 @@
   </ItemGroup>
   <ItemGroup>
     <Content Include="..\Resources\Icons\default-icon.ico" Link="Assets\App.ico" CopyToOutputDirectory="PreserveNewest" CopyToPublishDirectory="PreserveNewest" />
-    <Content Include="Assets\Spice\**\*" CopyToOutputDirectory="PreserveNewest" CopyToPublishDirectory="PreserveNewest" />
   </ItemGroup>
   <!-- Unpackaged publication must retain the subdirectory used by LoadComponent's ms-appx URI. -->
   <Target Name="PublishNativeXamlResources" AfterTargets="Publish">

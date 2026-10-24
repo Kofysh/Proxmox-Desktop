@@ -15,7 +15,6 @@ public partial class MainViewModel : ObservableObject, IDisposable
     private readonly CancellationTokenSource _cts = new();
     private readonly SemaphoreSlim _refreshGate = new(1, 1);
     private bool _disposed;
-    private int _consoleRequestVersion;
     private Dictionary<string, string> _previousStatuses = [];
 
     /// <summary>One entry per connected Proxmox cluster.</summary>
@@ -62,10 +61,6 @@ public partial class MainViewModel : ObservableObject, IDisposable
     partial void OnSelectedNodeChanged(string? value) => ApplyFilter();
     partial void OnSelectedTagChanged(string? value)  => ApplyFilter();
     partial void OnSelectedConnectionChanged(ServerConnection? value) { SelectedNode = null; ApplyFilter(); }
-    partial void OnSelectedMachineChanged(MachineData? value)
-    {
-        if (value is null || !value.IsRunning) _consoleRequestVersion++;
-    }
 
     public MainViewModel(ApiClient api, int refreshSeconds = 60, IUiDispatcher? dispatcher = null)
     {
@@ -209,10 +204,10 @@ public partial class MainViewModel : ObservableObject, IDisposable
     {
         if (_disposed) return;
         SelectedMachine = machine;
-        if (machine.IsRunning) await OpenNoVnc(machine);
+        if (machine.IsRunning) await OpenXterm(machine);
     }
 
-    [RelayCommand] public void CloseMachine() { _consoleRequestVersion++; SelectedMachine = null; }
+    [RelayCommand] public void CloseMachine() => SelectedMachine = null;
 
     public static bool SameMachine(MachineData left, MachineData right) =>
         left.ServerName == right.ServerName && left.NodeName == right.NodeName &&
@@ -223,11 +218,10 @@ public partial class MainViewModel : ObservableObject, IDisposable
     {
         var api = ApiFor(args.Machine);
         if (api is null) return;
-        var request = ++_consoleRequestVersion;
         try
         {
             var session = await api.CreateConsoleSessionAsync(args.Machine, args.ConsoleType);
-            if (!_disposed && request == _consoleRequestVersion) OnOpenConsole?.Invoke(args.Machine, session);
+            if (!_disposed) OnOpenConsole?.Invoke(args.Machine, session);
         }
         catch (InvalidOperationException ex)
         {
@@ -241,11 +235,9 @@ public partial class MainViewModel : ObservableObject, IDisposable
     {
         var api = ApiFor(machine);
         if (api is null) return;
-        var request = ++_consoleRequestVersion;
         var cfg = await api.GetSpiceConfigAsync(machine, ct: _cts.Token);
-        if (_disposed || request != _consoleRequestVersion) return;
-        if (cfg is not null) OnOpenSpice?.Invoke(machine, cfg);
-        else OnNotify?.Invoke("SPICE requires a VM with a SPICE display enabled in Proxmox and console permissions. LXC containers use noVNC or xterm.js.");
+        if (cfg is not null) OnOpenSpice?.Invoke(cfg);
+        else OnNotify?.Invoke("SPICE is not available for this machine.");
     }
 
     [RelayCommand] public void Logout()            => OnLogout?.Invoke();
@@ -348,7 +340,7 @@ public partial class MainViewModel : ObservableObject, IDisposable
 
     public Func<MachineData, string, Task<bool>>? ConfirmPowerAction { get; set; }
     public event Action<MachineData, ConsoleSession>? OnOpenConsole;
-    public event Action<MachineData, SpiceObject>? OnOpenSpice;
+    public event Action<SpiceObject>? OnOpenSpice;
     public event Action?                      OnLogout;
     public event Action?                      OnRequestAddServer;
     public event Action<string>?              OnNotify;

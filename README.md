@@ -25,10 +25,9 @@ The project is built with **.NET 10**, **WinUI 3**, **Windows App SDK**, **MVVM*
 - Server endpoint validation before credentials are submitted.
 - VM and LXC overview with status, node, VMID and resource information.
 - Quick power actions: start, stop, restart, suspend, resume and reset.
-- Integrated NoVNC and xterm.js web consoles through WebView2.
+- Integrated xterm.js terminals through WebView2.
 - Embedded web consoles use a password-authenticated Proxmox session. API-token connections support API operations but must reconnect with a username, password and realm to use these consoles.
 - Click a VM or LXC to open its details and live console inside the main window.
-- Embedded SPICE preview for VMs, using a bundled HTML5 client and a local TLS bridge; no Virt-Viewer installation is required.
 - Activity logging and visible connection diagnostics.
 - Dedicated application User-Agent and standard API request headers.
 - Windows DPAPI protection for locally stored secrets.
@@ -68,7 +67,7 @@ The installer is self-contained and installs the Windows application for the cur
 - 64-bit Windows.
 - Network access to the Proxmox VE API.
 - WebView2 Runtime for integrated web consoles.
-- A SPICE display configured on the VM and network access to the Proxmox SPICE proxy (normally port 3128) for embedded SPICE. HTTPS access on port 443 alone does not provide this TCP connection; use a reachable address or VPN. LXC uses noVNC/xterm.js.
+- A serial port (for example `serial0: socket`) and guest serial-terminal configuration for VM terminals. LXC terminals do not require a VM serial device.
 
 ## Authentication
 
@@ -207,7 +206,7 @@ Proxmox Desktop/
 - [x] VM and LXC overview
 - [x] Search, filtering and sorting foundations
 - [x] Power management actions
-- [x] NoVNC, xterm.js and SPICE console support
+- [x] xterm.js consoles integrated into machine details
 - [x] Windows installer
 - [ ] Bulk actions across multiple machines
 - [ ] Historical resource charts
@@ -228,5 +227,3 @@ Improve release documentation
 ## License
 
 This project is licensed under the [MIT License](LICENSE).
-
-The bundled spice-html5 0.3.0 client retains its LGPL-3.0-or-later license and third-party notices. Source, licenses and archive provenance are included in `Proxmox Desktop/Assets/Spice` and in the installer. The embedded SPICE preview supports display, keyboard and mouse, with upstream codec limitations; USB redirection and clipboard integration are not provided.

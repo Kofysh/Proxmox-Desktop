@@ -28,6 +28,9 @@ public record MachineData
     public string IdentityText => $"{ServerName} · VMID {Vmid}";
     public string ConsoleAutomationId => $"Console-{Vmid}";
     public string DetailsAutomationId => $"Machine-{Vmid}";
+    public string TerminalHint => IsLxc
+        ? "Live terminal for this container."
+        : "VM terminals require a serial port (for example serial0: socket) and a guest operating system configured to use it.";
     public string LocationText => $"{(IsLxc ? "LXC" : "VM")} · {NodeName}";
     public string CpuText => $"CPU {CpuPercent:F1}%";
     public string MemoryText => $"RAM {MemPercent:F1}%";

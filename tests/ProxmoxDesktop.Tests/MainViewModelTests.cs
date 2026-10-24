@@ -52,33 +52,44 @@ public class MainViewModelTests
         Assert.Equal(0, transport.PowerRequests);
     }
 
-    private sealed class DelayedSpiceTransport : HttpMessageHandler
+    [Fact]
+    public async Task StoppedMachineOpensDetailsWithoutStartingAConsoleAndKeepsFilters()
     {
-        public TaskCompletionSource<HttpResponseMessage> Spice { get; } = new(TaskCreationOptions.RunContinuationsAsynchronously);
+        var api = new ApiClient(new ServerInfo("example.invalid"), new Transport());
+        await api.LoginWithTokenAsync("test@pve!test", "test-only");
+        using var vm = new MainViewModel(api) { SearchQuery = "retained-filter" };
+        var opened = false;
+        vm.OnOpenConsole += (_, _) => opened = true;
+        await vm.OpenMachineAsync(Machine with { Status = "stopped" });
+        Assert.True(vm.IsMachineOpen);
+        Assert.False(opened);
+        vm.CloseMachine();
+        Assert.False(vm.IsMachineOpen);
+        Assert.Equal("retained-filter", vm.SearchQuery);
+    }
+
+    private sealed class PasswordTransport : HttpMessageHandler
+    {
         protected override Task<HttpResponseMessage> SendAsync(HttpRequestMessage request, CancellationToken ct) =>
-            request.RequestUri!.AbsolutePath.EndsWith("spiceproxy") ? Spice.Task : Task.FromResult(
-                new HttpResponseMessage(HttpStatusCode.OK) { Content = new StringContent("{\"data\":[]}") });
+            Task.FromResult(new HttpResponseMessage(HttpStatusCode.OK)
+            { Content = new StringContent("{\"data\":{\"ticket\":\"test-ticket\",\"CSRFPreventionToken\":\"test-csrf\",\"username\":\"root@pam\"}}") });
     }
 
     [Theory]
-    [InlineData(false)]
-    [InlineData(true)]
-    public async Task LateSpiceResponseCannotReopenAClosedOrStoppedMachine(bool stopped)
+    [InlineData("qemu", "kvm")]
+    [InlineData("lxc", "lxc")]
+    public async Task ClickingARunningMachineAlwaysOpensXterm(string type, string console)
     {
-        var transport = new DelayedSpiceTransport();
-        var api = new ApiClient(new ServerInfo("example.invalid"), transport);
-        await api.LoginWithTokenAsync("test@pve!test", "test-only");
-        using var vm = new MainViewModel(api) { SelectedMachine = Machine, SearchQuery = "retained-filter" };
-        var opened = false;
-        vm.OnOpenSpice += (_, _) => opened = true;
-        var opening = vm.OpenSpiceAsync(Machine);
-        if (stopped) vm.SelectedMachine = Machine with { Status = "stopped" };
-        else vm.CloseMachine();
-        transport.Spice.SetResult(new HttpResponseMessage(HttpStatusCode.OK)
-        { Content = new StringContent("{\"data\":{\"host\":\"test\",\"tls-port\":61000}}") });
-        await opening;
-        Assert.False(opened);
-        Assert.Equal("retained-filter", vm.SearchQuery);
-        Assert.Equal(stopped, vm.IsMachineOpen);
+        var api = new ApiClient(new ServerInfo("example.invalid"), new PasswordTransport());
+        await api.LoginAsync("root", "test-only", "pam");
+        using var vm = new MainViewModel(api);
+        ConsoleSession? session = null;
+        vm.OnOpenConsole += (_, value) => session = value;
+        await vm.OpenMachineAsync(Machine with { Type = type });
+        Assert.NotNull(session);
+        Assert.Contains("xtermjs=1", session.Url.Query);
+        Assert.Contains("console=" + console, session.Url.Query);
+        Assert.DoesNotContain("novnc", session.Url.Query);
+        Assert.True(vm.IsMachineOpen);
     }
 }

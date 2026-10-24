@@ -263,7 +263,7 @@ public sealed class ApiClient : IApiClient
     {
         if (machine.IsLxc) return null;
         var data = new Dictionary<string, string>();
-        data["proxy"] = string.IsNullOrWhiteSpace(proxy) ? Host : proxy;
+        if (!string.IsNullOrEmpty(proxy)) data["proxy"] = proxy!;
         var raw = await PostAsync(
             $"nodes/{machine.NodeName}/qemu/{machine.Vmid}/spiceproxy", data, ct);
         if (raw is null or Sentinel403) return null;

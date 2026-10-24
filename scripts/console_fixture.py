@@ -1,7 +1,7 @@
 """Loopback-only HTTPS fixture for the published Windows app's console smoke test.
 
 It models pveproxy's cookie-authenticated page, CSRF API call and WebSocket
-handshake. It does not implement noVNC or replace a real Proxmox integration test.
+handshake. It does not implement xterm.js or replace a real Proxmox integration test.
 All credentials/certificates used here are generated test data.
 """
 import argparse
@@ -14,13 +14,12 @@ import shutil
 import ssl
 import subprocess
 import threading
-from spice_fixture import start_spice_fixture
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from urllib.parse import parse_qs, unquote, urlsplit
 
 TICKET = "PVE:smoke@pam:123::test+/="
 CSRF = "test-csrf"
-state = {"pages": [], "websockets": [], "confirmed": [], "spice_channels": [], "spice_surfaces": [], "spice_keys": [], "failures": []}
+state = {"pages": [], "websockets": [], "confirmed": [], "failures": []}
 lock = threading.Lock()
 
 
@@ -42,9 +41,6 @@ def main():
             temporary = directory / "state.tmp"
             temporary.write_text(json.dumps(state), encoding="utf-8")
             temporary.replace(directory / "state.json")
-
-    spice_config = start_spice_fixture(directory, openssl, cert, key, record)
-    (directory / "spice.json").write_text(json.dumps(spice_config))
 
     class Handler(BaseHTTPRequestHandler):
         protocol_version = "HTTP/1.1"
@@ -80,7 +76,7 @@ def main():
             if uri.path == "/":
                 vmid = int(query.get("vmid", ["0"])[0])
                 expected_type = "kvm" if vmid == 101 else "lxc"
-                if query.get("console") != [expected_type] or query.get("novnc") != ["1"]:
+                if query.get("console") != [expected_type] or query.get("xtermjs") != ["1"]:
                     record("failures", "Invalid VM/container console URL")
                     return self.reply(None, 400)
                 record("pages", vmid)
@@ -93,7 +89,7 @@ def main():
   if (!document.cookie.split(';').some(c => c.trim().startsWith('PVEAuthCookie=')))
     throw new Error('Proxmox authOK requires a script-readable session cookie');
   const path = '/api2/json/nodes/pve/KIND/VMID/';
-  const response = await fetch(path + 'vncproxy', {
+  const response = await fetch(path + 'termproxy', {
     method: 'POST', headers: {'CSRFPreventionToken': 'test-csrf'}, body: 'websocket=1'
   });
   if (!response.ok) throw new Error('Proxy authentication failed');
@@ -141,9 +137,7 @@ def main():
             if self.headers.get("CSRFPreventionToken") != CSRF:
                 record("failures", "Missing CSRF token")
                 return self.reply(None, 401)
-            if uri.path.endswith("/qemu/101/spiceproxy"):
-                return self.reply(spice_config)
-            if uri.path.endswith("/vncproxy"):
+            if uri.path.endswith("/termproxy"):
                 return self.reply({"port": 5900, "ticket": "test-vnc"})
             if uri.path == "/confirmed":
                 record("confirmed", int(parse_qs(uri.query)["vmid"][0]))

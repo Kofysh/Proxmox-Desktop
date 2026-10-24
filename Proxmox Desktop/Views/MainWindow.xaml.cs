@@ -4,7 +4,6 @@ using Microsoft.UI.Xaml.Input;
 using ProxmoxDesktop.Api;
 using ProxmoxDesktop.Api.Models;
 using ProxmoxDesktop.Config;
-using ProxmoxDesktop.Console;
 using ProxmoxDesktop.Services;
 using ProxmoxDesktop.ViewModels;
 
@@ -38,14 +37,6 @@ public sealed partial class MainWindow : Window
             CloseConsole();
             MachineConsoleNotice.IsOpen = false;
             _consoleView = new ConsoleView(session);
-            ConsoleHost.Content = _consoleView;
-        };
-        _vm.OnOpenSpice += (machine, cfg) =>
-        {
-            if (_closed || _vm.SelectedMachine is not { IsRunning: true } selected || !MainViewModel.SameMachine(machine, selected)) return;
-            CloseConsole();
-            MachineConsoleNotice.IsOpen = false;
-            _consoleView = new ConsoleView(cfg, SpiceProxyAddress.Text);
             ConsoleHost.Content = _consoleView;
         };
         _vm.PropertyChanged += (_, args) =>
@@ -104,7 +95,6 @@ public sealed partial class MainWindow : Window
         if (_vm.SelectedMachine is { } selected && MainViewModel.SameMachine(machine, selected) && _consoleView is not null) return;
         _vm.CloseMachine();
         MachineNavigation.SelectedItem = MachineConsoleTab;
-        ConsoleViewer.SelectedIndex = 0;
         try { await _vm.OpenMachineAsync(machine); }
         catch { await ShowDialogAsync("Console unavailable", "The console request failed. Refresh the server and try again."); }
     }
@@ -142,11 +132,6 @@ public sealed partial class MainWindow : Window
         ConsolePanel.Visibility = details ? Visibility.Collapsed : Visibility.Visible;
         SummaryPanel.Visibility = details ? Visibility.Visible : Visibility.Collapsed;
     }
-    private async void ConsoleViewer_SelectionChanged(object sender, SelectionChangedEventArgs e)
-    {
-        if (SpiceOptions is not null) SpiceOptions.Visibility = ConsoleViewer.SelectedIndex == 2 ? Visibility.Visible : Visibility.Collapsed;
-        if (ConsoleHost is not null && _vm?.SelectedMachine is not null) await ReloadConsoleAsync();
-    }
     private async void ReconnectConsole_Click(object sender, RoutedEventArgs e) => await ReloadConsoleAsync();
     private async Task ReloadConsoleAsync()
     {
@@ -154,17 +139,9 @@ public sealed partial class MainWindow : Window
         CloseConsole();
         try
         {
-            if (ConsoleViewer.SelectedIndex == 2) await _vm.OpenSpiceAsync(machine);
-            else if (ConsoleViewer.SelectedIndex == 1) await _vm.OpenXterm(machine);
-            else await _vm.OpenNoVnc(machine);
+            await _vm.OpenXterm(machine);
         }
         catch { await ShowDialogAsync("Console unavailable", "The console request failed. Refresh the server and try again."); }
-    }
-    private async void Spice_Click(object sender, RoutedEventArgs e)
-    {
-        if (_vm.SelectedMachine is not { IsRunning: true, IsLxc: false } machine) return;
-        if (ConsoleViewer.SelectedIndex == 2) await ReloadConsoleAsync();
-        else ConsoleViewer.SelectedIndex = 2;
     }
     private void AddServer_Tapped(object sender, TappedRoutedEventArgs e) => App.OpenLogin(AddConnection);
     private void SignOut_Tapped(object sender, TappedRoutedEventArgs e) => SignOut();

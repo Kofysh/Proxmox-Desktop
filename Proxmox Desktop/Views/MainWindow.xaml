@@ -141,8 +141,6 @@
                     <CommandBar.SecondaryCommands>
                         <AppBarButton Label="Restart" Icon="Refresh" Tag="{Binding SelectedMachine}" Click="Restart_Click" IsEnabled="{Binding SelectedMachine.IsRunning}"/>
                         <AppBarButton Label="Force stop" Icon="Cancel" Tag="{Binding SelectedMachine}" Click="ForceStop_Click" IsEnabled="{Binding SelectedMachine.IsRunning}"/>
-                        <AppBarSeparator/>
-                        <AppBarButton AutomationProperties.AutomationId="OpenSpice" Label="SPICE · integrated" Icon="Video" Click="Spice_Click" IsEnabled="{Binding SelectedMachine.IsRunning}" Visibility="{Binding SelectedMachine.IsLxc, Converter={StaticResource BoolVisibility}, ConverterParameter=Invert}"/>
                     </CommandBar.SecondaryCommands>
                 </CommandBar>
                 <NavigationView x:Name="MachineNavigation" Grid.Row="2" PaneDisplayMode="Top" IsBackButtonVisible="Collapsed" IsSettingsVisible="False" IsPaneToggleButtonVisible="False" SelectionChanged="MachineNavigation_SelectionChanged">
@@ -153,15 +151,9 @@
                     <Grid Padding="0,12,0,0">
                         <Grid x:Name="ConsolePanel" RowSpacing="12">
                             <Grid.RowDefinitions><RowDefinition Height="Auto"/><RowDefinition Height="Auto"/><RowDefinition Height="*"/></Grid.RowDefinitions>
-                            <StackPanel Spacing="8">
-                                <ComboBox x:Name="ConsoleViewer" AutomationProperties.AutomationId="ConsoleViewer" Header="Integrated console" SelectedIndex="0" SelectionChanged="ConsoleViewer_SelectionChanged" Width="260" HorizontalAlignment="Left">
-                                    <ComboBoxItem Content="noVNC · display"/><ComboBoxItem Content="xterm.js · serial / terminal"/>
-                                    <ComboBoxItem AutomationProperties.AutomationId="SpiceViewerOption" Content="SPICE · integrated (preview)" Visibility="{Binding SelectedMachine.IsLxc, Converter={StaticResource BoolVisibility}, ConverterParameter=Invert}"/>
-                                </ComboBox>
-                                <StackPanel x:Name="SpiceOptions" Visibility="Collapsed" Spacing="6">
-                                    <TextBox x:Name="SpiceProxyAddress" AutomationProperties.AutomationId="SpiceProxyAddress" Header="SPICE proxy (optional)" PlaceholderText="pve.example.com:3128" MaxWidth="360" HorizontalAlignment="Left"/>
-                                    <TextBlock Text="Requires a VM with a SPICE display and access to its SPICE proxy. Use Reconnect after changing the address." TextWrapping="Wrap" Style="{ThemeResource CaptionTextBlockStyle}"/>
-                                </StackPanel>
+                            <StackPanel Spacing="6">
+                                <TextBlock Text="xterm.js terminal" Style="{ThemeResource SubtitleTextBlockStyle}"/>
+                                <TextBlock Text="{Binding SelectedMachine.TerminalHint}" TextWrapping="Wrap" Foreground="{ThemeResource TextFillColorSecondaryBrush}" Style="{ThemeResource CaptionTextBlockStyle}"/>
                             </StackPanel>
                             <InfoBar x:Name="MachineConsoleNotice" AutomationProperties.AutomationId="MachineConsoleNotice" Grid.Row="1" IsClosable="False" Severity="Informational"/>
                             <ContentControl x:Name="ConsoleHost" Grid.Row="2" HorizontalContentAlignment="Stretch" VerticalContentAlignment="Stretch"/>

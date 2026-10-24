@@ -7,9 +7,6 @@ $ErrorActionPreference = 'Stop'
 Add-Type -AssemblyName UIAutomationClient
 Add-Type -AssemblyName UIAutomationTypes
 $path = (Resolve-Path -LiteralPath $ExecutablePath).Path
-foreach ($asset in @('index.html', 'client.js', 'src/main.js', 'COPYING', 'COPYING.LESSER')) {
-    if (!(Test-Path -LiteralPath (Join-Path (Split-Path $path) "Assets/Spice/$asset"))) { throw "Published SPICE asset missing: $asset" }
-}
 if (!(Test-Path -LiteralPath (Join-Path (Split-Path $path) 'Microsoft.UI.Xaml.Controls.pri'))) {
     Write-Output '::error title=WinUI publication::Missing Microsoft.UI.Xaml.Controls.pri'
     throw 'Missing native control resources.'
