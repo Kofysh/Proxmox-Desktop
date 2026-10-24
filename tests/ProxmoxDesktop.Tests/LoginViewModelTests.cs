@@ -71,7 +71,8 @@ public class LoginViewModelTests
         var busy = new List<bool>();
         vm.PropertyChanged += (_, e) => { if (e.PropertyName == nameof(vm.IsBusy)) busy.Add(vm.IsBusy); };
         await vm.LoginAsync();
-        Assert.Contains("realm=pve", submitted);
+        Assert.Contains("username=test%40pve", submitted);
+        Assert.DoesNotContain("realm=", submitted);
         Assert.Equal(new[] { true, false }, busy);
         Assert.Equal("pve", vm.SelectedRealm?.Realm);
         vm.ApiClient?.Dispose();

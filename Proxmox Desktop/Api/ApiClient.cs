@@ -18,7 +18,7 @@ public sealed class ApiClient : IApiClient
     private const string Sentinel403 = "__403__";
     private const int    RetryCount  = 2;
     private const string ClientUserAgent =
-        "ProxmoxDesktop/2.5.1 (Windows; WPF; .NET 10; win-x64)";
+        "ProxmoxDesktop/2.5.2 (Windows; WPF; .NET 10; win-x64)";
 
     private readonly HttpClient         _http;
     private DataTicket?         _ticket;
@@ -101,27 +101,21 @@ public sealed class ApiClient : IApiClient
         var form = new Dictionary<string, string>
         {
             ["username"] = $"{username}@{realm}",
-            ["password"] = password,
-            ["realm"]    = realm
+            // Proxmox appends the optional realm parameter to username itself.
+            // Send the qualified username only, otherwise root@pam becomes root@pam@pam.
+            ["password"] = password
         };
         if (!string.IsNullOrWhiteSpace(otp)) form["otp"] = otp;
 
         TicketResponse? result;
         HttpStatusCode  status;
-        string?         serverHeader;
-        try   { (result, status, serverHeader) = await PostTicketWithStatusAsync(form, ct); }
+        try   { (result, status, _) = await PostTicketWithStatusAsync(form, ct); }
         catch (Exception ex) { return LoginResult.Failure($"Cannot reach server: {ex.Message}"); }
 
         if (result is null)
         {
-            if (status == HttpStatusCode.Unauthorized &&
-                string.Equals(serverHeader, "cloudflare", StringComparison.OrdinalIgnoreCase))
-                return LoginResult.Failure(
-                    "The Cloudflare proxy rejected the API request (HTTP 401). " +
-                    "Allow /api2/json/* in Cloudflare Access/WAF or connect directly to Proxmox.");
-
             return LoginResult.Failure(status == HttpStatusCode.Unauthorized
-                ? "Login rejected — check username, password and realm, and enter the TOTP code if 2FA is enabled."
+                ? "Authentication refused (HTTP 401). Check the Proxmox username, password and realm, or use API token mode for a token secret. If these are correct, check access rules on the reverse proxy. A Cloudflare response header alone does not identify which service rejected the request."
                 : $"Login rejected by the server (HTTP {(int)status}).");
         }
 

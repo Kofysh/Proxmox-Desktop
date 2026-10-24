@@ -31,7 +31,7 @@ public class ApiClientTests
             return Json("{\"data\":[]}");
         });
         await api.LoginWithTokenAsync("test@pve!test", "test-only");
-        Assert.Equal("ProxmoxDesktop/2.5.1 (Windows; WPF; .NET 10; win-x64)", userAgent);
+        Assert.Equal("ProxmoxDesktop/2.5.2 (Windows; WPF; .NET 10; win-x64)", userAgent);
     }
 
     [Fact]
@@ -105,6 +105,7 @@ public class ApiClientTests
         });
         await api.LoginAsync(username, "test-only", realm);
         Assert.Contains($"username={expected}&", submitted);
+        Assert.DoesNotContain("realm=", submitted);
     }
 
     [Fact]
@@ -115,5 +116,43 @@ public class ApiClientTests
         var result = await api.LoginAsync("root@pam", "test-only", "pve");
         Assert.False(result.IsSuccess);
         Assert.Equal(0, requests);
+    }
+
+    [Fact]
+    public async Task CloudflareHeaderDoesNotMisattributeAnAuthenticationFailure()
+    {
+        using var api = Client((_, _) =>
+        {
+            var response = Json("{\"data\":null}", HttpStatusCode.Unauthorized);
+            response.Headers.Server.ParseAdd("cloudflare");
+            return response;
+        });
+        var result = await api.LoginAsync("root", "test-only", "pam");
+        Assert.False(result.IsSuccess);
+        Assert.Contains("HTTP 401", result.Message);
+        Assert.Contains("username, password and realm", result.Message);
+        Assert.DoesNotContain("Cloudflare proxy rejected", result.Message);
+    }
+
+    [Theory]
+    [InlineData("root", "pam")]
+    [InlineData("root@pam", "pam")]
+    [InlineData("alice", "pve")]
+    public async Task LoginMatchesProxmoxRealmConcatenationContract(string username, string realm)
+    {
+        using var api = Client((req, _) =>
+        {
+            var body = req.Content!.ReadAsStringAsync().GetAwaiter().GetResult();
+            var form = body.Split('&').Select(p => p.Split('=', 2)).ToDictionary(
+                p => WebUtility.UrlDecode(p[0]), p => WebUtility.UrlDecode(p[1]));
+            var effectiveUsername = form["username"];
+            if (form.TryGetValue("realm", out var extraRealm)) effectiveUsername += "@" + extraRealm;
+            var expected = username.Contains('@') ? username : $"{username}@{realm}";
+            return effectiveUsername == expected
+                ? Json("{\"data\":{\"ticket\":\"test-ticket\",\"CSRFPreventionToken\":\"test-csrf\",\"username\":\"" + expected + "\"}}")
+                : Json("{\"data\":null}", HttpStatusCode.Unauthorized);
+        });
+        var result = await api.LoginAsync(username, "test-only", realm);
+        Assert.True(result.IsSuccess, result.Message);
     }
 }
