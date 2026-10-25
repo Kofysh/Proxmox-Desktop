@@ -10,6 +10,19 @@ namespace ProxmoxDesktop.Tests;
 public class LoginViewModelTests
 {
     [Fact]
+    public async Task UnavailableSavedRealmWithoutARestoredSecretFallsBackToAvailableRealm()
+    {
+        var config = new ConfigurationService(Path.Combine(Path.GetTempPath(), Guid.NewGuid().ToString(), "config.json"));
+        config.Config.Server = "example.invalid";
+        config.Config.Realm = "removed-realm";
+        var vm = new LoginViewModel(config, info => new ApiClient(info, new Transport(req => Task.FromResult(Endpoint(req)))));
+        await vm.LoadRealmsAsync();
+        Assert.Null(vm.ErrorMessage);
+        Assert.Equal("pam", vm.SelectedRealm?.Realm);
+        vm.ApiClient?.Dispose();
+    }
+
+    [Fact]
     public void UncheckingRememberMeRemovesSavedCredentialsImmediately()
     {
         var path = Path.Combine(Path.GetTempPath(), Guid.NewGuid().ToString(), "config.json");

@@ -48,6 +48,7 @@ public class DatacenterTests
     {
         var config = new AppConfig { Server = "pve", Port = "8006", Username = "root", Realm = "pam" };
         var saved = new RememberedCredential("pve", "8006", false, false, "root", "pam", "secret");
+        Assert.DoesNotContain("secret", saved.ToString());
         Assert.True(saved.Matches(config));
         config.Server = "other"; Assert.False(saved.Matches(config)); config.Server = "pve";
         config.Port = "443"; Assert.False(saved.Matches(config)); config.Port = "8006";

@@ -6,6 +6,8 @@ namespace ProxmoxDesktop.Config;
 public sealed record RememberedCredential(string Server, string Port, bool SkipSsl,
     bool UseApiToken, string Principal, string Realm, string Secret)
 {
+    public override string ToString() => $"Saved connection to {Server}:{Port}";
+
     public bool Matches(AppConfig config) =>
         Server == config.Server && Port == config.Port && SkipSsl == config.SkipSsl
         && UseApiToken == config.UseApiToken

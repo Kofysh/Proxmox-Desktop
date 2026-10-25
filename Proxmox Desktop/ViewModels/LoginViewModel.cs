@@ -152,7 +152,8 @@ public partial class LoginViewModel : ObservableObject
 
     private async Task LoadEndpointAsync(CancellationToken ct)
     {
-        var selectedRealm = SelectedRealm?.Realm ?? _savedRealm;
+        var selectedRealm = SelectedRealm?.Realm;
+        var preferredRealm = selectedRealm ?? _savedRealm;
         _savedRealm = null;
         var pendingOtp = Otp;
         var pendingTotp = TotpVisible;
@@ -168,7 +169,7 @@ public partial class LoginViewModel : ObservableObject
             foreach (var r in await _api.GetRealmsAsync(ct)) Realms.Add(r);
             if (selectedRealm is not null && !Realms.Any(r => r.Realm == selectedRealm))
                 throw new InvalidOperationException($"Authentication realm '{selectedRealm}' is no longer available. Reload realms and select one before connecting.");
-            SelectedRealm = Realms.FirstOrDefault(r => r.Realm == selectedRealm)
+            SelectedRealm = Realms.FirstOrDefault(r => r.Realm == preferredRealm)
                 ?? Realms.FirstOrDefault(r => r.Realm == "pam")
                 ?? Realms.FirstOrDefault();
             Otp = pendingOtp;
