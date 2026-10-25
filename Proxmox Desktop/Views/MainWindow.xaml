@@ -18,6 +18,7 @@
                 <NavigationViewItem Content="Containers" Tag="Containers"><NavigationViewItem.Icon><SymbolIcon Symbol="AllApps"/></NavigationViewItem.Icon></NavigationViewItem>
                 <NavigationViewItem Content="Activity" Tag="Activity"><NavigationViewItem.Icon><SymbolIcon Symbol="List"/></NavigationViewItem.Icon></NavigationViewItem>
                 <NavigationViewItemSeparator/>
+                <NavigationViewItem Content="Full administration" Tag="FullAdministration" AutomationProperties.AutomationId="NavigateFullAdministration"><NavigationViewItem.Icon><SymbolIcon Symbol="World"/></NavigationViewItem.Icon></NavigationViewItem>
                 <NavigationViewItem Content="Cluster" Tag="Cluster" AutomationProperties.AutomationId="NavigateCluster"><NavigationViewItem.Icon><SymbolIcon Symbol="Library"/></NavigationViewItem.Icon></NavigationViewItem>
                 <NavigationViewItem Content="Pools" Tag="Pools" AutomationProperties.AutomationId="NavigatePools"><NavigationViewItem.Icon><SymbolIcon Symbol="Library"/></NavigationViewItem.Icon></NavigationViewItem>
                 <NavigationViewItem Content="High availability" Tag="HighAvailability" AutomationProperties.AutomationId="NavigateHighAvailability"><NavigationViewItem.Icon><SymbolIcon Symbol="Library"/></NavigationViewItem.Icon></NavigationViewItem>
@@ -37,28 +38,30 @@
             </NavigationView.FooterMenuItems>
             <Grid>
             <ContentControl x:Name="AdministrationHost" Visibility="Collapsed" HorizontalContentAlignment="Stretch" VerticalContentAlignment="Stretch"/>
-            <Grid x:Name="MachineWorkspace">
+            <Grid x:Name="MachineWorkspace" SizeChanged="Workspace_SizeChanged">
             <Grid x:Name="Dashboard" Padding="24,16,24,20" RowSpacing="18" Visibility="{Binding IsMachineOpen, Converter={StaticResource BoolVisibility}, ConverterParameter=Invert}">
                 <Grid.RowDefinitions><RowDefinition Height="Auto"/><RowDefinition Height="Auto"/><RowDefinition Height="Auto"/><RowDefinition Height="*"/><RowDefinition Height="Auto"/></Grid.RowDefinitions>
                 <Grid ColumnSpacing="16">
                     <Grid.ColumnDefinitions><ColumnDefinition Width="*"/><ColumnDefinition Width="Auto"/></Grid.ColumnDefinitions>
                     <StackPanel Spacing="6">
                         <TextBlock x:Name="SectionTitle" Text="Overview" Style="{ThemeResource TitleTextBlockStyle}"/>
-                        <TextBlock Text="Monitor and control your infrastructure" Foreground="{ThemeResource TextFillColorSecondaryBrush}"/>
+                        <TextBlock TextWrapping="Wrap" Text="Monitor and control your infrastructure" Foreground="{ThemeResource TextFillColorSecondaryBrush}"/>
                     </StackPanel>
                     <Button Grid.Column="1" Command="{Binding RefreshCommand}" VerticalAlignment="Center"><StackPanel Orientation="Horizontal" Spacing="8"><SymbolIcon Symbol="Refresh"/><TextBlock Text="Refresh"/></StackPanel></Button>
                 </Grid>
-                <Grid Grid.Row="1" ColumnSpacing="16">
+                <Grid x:Name="SearchLayout" Grid.Row="1" ColumnSpacing="16" RowSpacing="8">
+                    <Grid.RowDefinitions><RowDefinition Height="Auto"/><RowDefinition Height="0"/></Grid.RowDefinitions>
                     <Grid.ColumnDefinitions><ColumnDefinition Width="*"/><ColumnDefinition Width="Auto"/></Grid.ColumnDefinitions>
                     <AutoSuggestBox PlaceholderText="Search by name, VMID, node or tag" Text="{Binding SearchQuery, Mode=TwoWay, UpdateSourceTrigger=PropertyChanged}" MaxWidth="480" HorizontalAlignment="Stretch" AutomationProperties.Name="Search machines">
                         <AutoSuggestBox.QueryIcon><SymbolIcon Symbol="Find"/></AutoSuggestBox.QueryIcon>
                     </AutoSuggestBox>
-                    <StackPanel Grid.Column="1" Orientation="Horizontal" Spacing="12" VerticalAlignment="Center">
+                    <StackPanel x:Name="MachineCounts" Grid.Column="1" Orientation="Horizontal" Spacing="12" VerticalAlignment="Center">
                         <TextBlock Text="Running" Foreground="{ThemeResource TextFillColorSecondaryBrush}"/><InfoBadge Value="{Binding RunningCount}"/>
                         <TextBlock Text="Stopped" Foreground="{ThemeResource TextFillColorSecondaryBrush}"/><InfoBadge Value="{Binding StoppedCount}"/>
                     </StackPanel>
                 </Grid>
                 <StackPanel Grid.Row="2" Spacing="12">
+                    <ScrollViewer HorizontalScrollBarVisibility="Auto" HorizontalScrollMode="Enabled" VerticalScrollBarVisibility="Disabled" VerticalScrollMode="Disabled">
                     <StackPanel Orientation="Horizontal" Spacing="8">
                         <ToggleButton x:Name="BulkMode" Content="Select machines" Click="BulkMode_Click" AutomationProperties.AutomationId="BulkMode"/>
                         <StackPanel x:Name="BulkToolbar" Orientation="Horizontal" Spacing="8" Visibility="Collapsed">
@@ -68,6 +71,7 @@
                             <TextBlock x:Name="BulkCount" VerticalAlignment="Center"/>
                         </StackPanel>
                     </StackPanel>
+                    </ScrollViewer>
                     <ScrollViewer HorizontalScrollBarVisibility="Auto" HorizontalScrollMode="Enabled" VerticalScrollMode="Disabled" VerticalScrollBarVisibility="Disabled">
                         <StackPanel Orientation="Horizontal" Spacing="12" Padding="0,0,0,8">
                             <ComboBox Header="Type" Width="145" SelectedIndex="{Binding TypeFilterIndex, Mode=TwoWay}"><ComboBoxItem Content="All types"/><ComboBoxItem Content="Virtual machines"/><ComboBoxItem Content="Containers"/></ComboBox>
@@ -95,9 +99,9 @@
                                             <Button AutomationProperties.AutomationId="{Binding DetailsAutomationId}" Tag="{Binding}" Click="MachineName_Click" Background="Transparent" BorderThickness="0" Padding="0" HorizontalAlignment="Left">
                                                 <TextBlock Text="{Binding Name}" Style="{ThemeResource SubtitleTextBlockStyle}" TextTrimming="CharacterEllipsis"/>
                                             </Button>
-                                            <TextBlock Text="{Binding IdentityText}" Foreground="{ThemeResource TextFillColorSecondaryBrush}"/>
-                                            <TextBlock Text="{Binding LocationText}" Style="{ThemeResource CaptionTextBlockStyle}"/>
-                                            <StackPanel Orientation="Horizontal" Spacing="18">
+                                            <TextBlock TextWrapping="Wrap" Text="{Binding IdentityText}" Foreground="{ThemeResource TextFillColorSecondaryBrush}"/>
+                                            <TextBlock TextWrapping="Wrap" Text="{Binding LocationText}" Style="{ThemeResource CaptionTextBlockStyle}"/>
+                                            <StackPanel Spacing="4">
                                                 <TextBlock Text="{Binding Status}" Foreground="{Binding Status, Converter={StaticResource StatusBrush}}"/>
                                                 <TextBlock Text="{Binding CpuText}"/><TextBlock Text="{Binding MemoryText}"/><TextBlock Text="{Binding UptimeText}"/>
                                             </StackPanel>
@@ -176,7 +180,7 @@
                             <StackPanel Spacing="16" Padding="0,0,12,12">
                             <StackPanel DataContext="{Binding SelectedMachine}" Spacing="16">
                                 <Border Style="{StaticResource CardStyle}">
-                                    <StackPanel Spacing="8"><TextBlock Text="Machine" Style="{ThemeResource SubtitleTextBlockStyle}"/><TextBlock Text="{Binding Name}"/><TextBlock Text="{Binding IdentityText}"/><TextBlock Text="{Binding LocationText}"/><TextBlock Text="{Binding Status}" Foreground="{Binding Status, Converter={StaticResource StatusBrush}}"/></StackPanel>
+                                    <StackPanel Spacing="8"><TextBlock Text="Machine" Style="{ThemeResource SubtitleTextBlockStyle}"/><TextBlock Text="{Binding Name}"/><TextBlock TextWrapping="Wrap" Text="{Binding IdentityText}"/><TextBlock TextWrapping="Wrap" Text="{Binding LocationText}"/><TextBlock Text="{Binding Status}" Foreground="{Binding Status, Converter={StaticResource StatusBrush}}"/></StackPanel>
                                 </Border>
                                 <Border Style="{StaticResource CardStyle}">
                                     <StackPanel Spacing="8"><TextBlock Text="Live resources" Style="{ThemeResource SubtitleTextBlockStyle}"/><TextBlock Text="{Binding CpuText}"/><TextBlock Text="{Binding MemoryText}"/><TextBlock Text="{Binding UptimeText}"/><TextBlock Text="{Binding Tags}" TextWrapping="Wrap"/></StackPanel>

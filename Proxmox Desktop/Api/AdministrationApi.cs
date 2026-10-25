@@ -7,6 +7,14 @@ namespace ProxmoxDesktop.Api;
 
 public sealed partial class ApiClient
 {
+    public ConsoleSession CreateAdministrationSession()
+    {
+        EnsureAuthenticated();
+        // API tokens cannot become a browser ticket. In that case the official
+        // interface displays its normal login form in an isolated private profile.
+        return new ConsoleSession(new Uri(_http.BaseAddress!, "/"), _ticket?.Ticket ?? "", _skipSslVerification);
+    }
+
     public static string Segment(string value) => Uri.EscapeDataString(value);
 
     public async Task<Dictionary<string, JsonElement>> GetResourceAsync(string path, CancellationToken ct = default)

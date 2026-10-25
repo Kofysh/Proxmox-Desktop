@@ -111,6 +111,12 @@ try {
         if ($state.resources -notcontains $expectedPath) { throw "Administration page $id did not request the expected Proxmox endpoint." }
     }
     Select-Page 'NavigateNodes' 'nodes'
+    Select-Page 'NavigateCluster' '/api2/json/cluster/status'
+    Select-Page 'NavigatePools' '/api2/json/pools'
+    Select-Page 'NavigateHighAvailability' '/api2/json/cluster/ha/resources'
+    Select-Page 'NavigateReplication' '/api2/json/cluster/replication'
+    Select-Page 'NavigateBackupJobs' '/api2/json/cluster/backup'
+    Select-Page 'NavigateFirewall' '/api2/json/cluster/firewall/rules'
     Select-Page 'NavigateNetwork' '/api2/json/nodes/pve/network'
     Select-Page 'NavigateBackups' '/api2/json/nodes/pve/storage/local/content'
     Select-Page 'NavigateUsers' '/api2/json/access/users'
@@ -130,6 +136,11 @@ try {
     $deadline = [DateTime]::UtcNow.AddSeconds(20)
     do { Start-Sleep -Milliseconds 200; $state = Get-Content $statePath -Raw | ConvertFrom-Json } while ($state.changes -notcontains 'create-storage' -and [DateTime]::UtcNow -lt $deadline)
     if ($state.changes -notcontains 'create-storage') { throw 'The native storage form did not submit the authenticated change.' }
+    $nav = Find-In $main 'NavigateFullAdministration'
+    $nav.GetCurrentPattern([System.Windows.Automation.SelectionItemPattern]::Pattern).Select()
+    $deadline = [DateTime]::UtcNow.AddSeconds(25)
+    do { Start-Sleep -Milliseconds 200; $state = Get-Content $statePath -Raw | ConvertFrom-Json } while ($state.pages -notcontains 'administration' -and [DateTime]::UtcNow -lt $deadline)
+    if ($state.pages -notcontains 'administration') { throw 'The full administration view did not authenticate its first browser request.' }
     if ($state.failures.Count -gt 0) { throw ($state.failures -join '; ') }
     $destination = Join-Path (Get-Location) 'output/validation/console-transport.json'
     $null = New-Item -ItemType Directory -Force -Path (Split-Path $destination)

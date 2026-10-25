@@ -9,6 +9,46 @@ namespace ProxmoxDesktop.Tests;
 
 public class LoginViewModelTests
 {
+    [Fact]
+    public void UncheckingRememberMeRemovesSavedCredentialsImmediately()
+    {
+        var path = Path.Combine(Path.GetTempPath(), Guid.NewGuid().ToString(), "config.json");
+        try
+        {
+            var config = new ConfigurationService(path);
+            config.Config.RememberMe = true;
+            config.Config.ProtectedCredential = "old-ciphertext";
+            var vm = new LoginViewModel(config);
+            vm.RememberMe = false;
+            var persisted = new ConfigurationService(path).Config;
+            Assert.False(persisted.RememberMe);
+            Assert.Null(persisted.ProtectedCredential);
+        }
+        finally { if (Directory.Exists(Path.GetDirectoryName(path))) Directory.Delete(Path.GetDirectoryName(path)!, true); }
+    }
+
+    [Fact]
+    public async Task RestoredPasswordCannotFollowAChangedRealm()
+    {
+        if (!OperatingSystem.IsWindows()) return;
+        var path = Path.Combine(Path.GetTempPath(), Guid.NewGuid().ToString(), "config.json");
+        var config = new ConfigurationService(path);
+        config.Config.Server = "example.invalid";
+        config.Config.Username = "test";
+        config.Config.Realm = "pve";
+        config.Config.RememberMe = true;
+        config.Config.ProtectedCredential = new RememberedCredential("example.invalid", "8006", false, false, "test", "pve", "private-test").Protect();
+        var vm = new LoginViewModel(config, info => new ApiClient(info, new Transport(req => Task.FromResult(Endpoint(req)))));
+        Assert.Equal("private-test", vm.Password);
+        await vm.LoadRealmsAsync();
+        Assert.Equal("pve", vm.SelectedRealm?.Realm);
+        Assert.Equal("private-test", vm.Password);
+        vm.SelectedRealm = vm.Realms.Single(r => r.Realm == "pam");
+        Assert.Empty(vm.Password);
+        Assert.False(vm.LoginCommand.CanExecute(null));
+        vm.ApiClient?.Dispose();
+    }
+
     private sealed class Transport(Func<HttpRequestMessage, Task<HttpResponseMessage>> respond) : HttpMessageHandler
     {
         protected override Task<HttpResponseMessage> SendAsync(HttpRequestMessage request, CancellationToken ct)

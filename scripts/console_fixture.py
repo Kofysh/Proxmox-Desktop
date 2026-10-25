@@ -77,6 +77,9 @@ def main():
             if not self.authenticated():
                 return
             if uri.path == "/":
+                if not uri.query:
+                    record("pages", "administration")
+                    return self.reply("<!doctype html><title>Full Proxmox administration fixture</title><h1>Datacenter</h1><p>Authenticated administration session</p>", content_type="text/html")
                 vmid = int(query.get("vmid", ["0"])[0])
                 expected_type = "kvm" if vmid == 101 else "lxc"
                 if query.get("console") != [expected_type] or query.get("xtermjs") != ["1"]:
@@ -128,6 +131,12 @@ def main():
                 record("history", vmid)
                 return self.reply([{"time": 1700000000 + i * 60, "cpu": i / 100, "mem": 512, "maxmem": 1024} for i in range(10)])
             resources = {
+                "/api2/json/cluster/status": [{"type": "cluster", "name": "smoke-cluster", "quorate": 1, "nodes": 1}],
+                "/api2/json/pools": [{"poolid": "smoke-pool", "comment": "Fixture"}],
+                "/api2/json/cluster/ha/resources": [{"sid": "vm:101", "state": "started"}],
+                "/api2/json/cluster/replication": [{"id": "101-0", "target": "pve2", "schedule": "*/15"}],
+                "/api2/json/cluster/backup": [{"id": "backup-1", "storage": "local", "schedule": "daily", "enabled": 1}],
+                "/api2/json/cluster/firewall/rules": [{"pos": 0, "type": "in", "action": "ACCEPT", "enable": 0, "digest": "fixture"}],
                 "/api2/json/storage": storages,
                 "/api2/json/nodes/pve/storage": [{"storage": "local", "content": "backup,iso,images,rootdir", "active": 1, "enabled": 1, "used": 1073741824, "total": 4294967296}],
                 "/api2/json/nodes/pve/network": [{"iface": "vmbr0", "type": "bridge", "address": "192.168.1.2", "netmask": "255.255.255.0", "gateway": "192.168.1.1", "active": 1, "autostart": 1}],

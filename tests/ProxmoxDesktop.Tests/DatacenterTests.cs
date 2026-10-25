@@ -80,4 +80,16 @@ public class DatacenterTests
         config.Server = "pve"; config.RememberMe = false;
         Assert.Null(RememberedCredential.Restore(config));
     }
+
+    [Fact]
+    public void FirewallChangesCarryTheConfigurationDigest()
+    {
+        var values = JsonSerializer.Deserialize<Dictionary<string, JsonElement>>("{\"pos\":2,\"digest\":\"current-rules\"}")!;
+        var row = AdministrationService.Row(AdminSection.Firewall, values);
+        var change = AdministrationService.Prepare(AdminSection.Firewall, "delete", "", "", row, new Dictionary<string, string>());
+        Assert.Equal("cluster/firewall/rules/2", change.Path);
+        Assert.Equal("current-rules", change.Values["digest"]);
+        values.Remove("digest");
+        Assert.Throws<ArgumentException>(() => AdministrationService.Prepare(AdminSection.Firewall, "delete", "", "", row, new Dictionary<string, string>()));
+    }
 }

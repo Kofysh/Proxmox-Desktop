@@ -9,34 +9,40 @@ namespace ProxmoxDesktop.Config;
 /// </summary>
 public sealed class ConfigurationService
 {
-    private static readonly string ConfigDir =
-        Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.ApplicationData), "ProxmoxDesktop");
-    private static readonly string ConfigPath = Path.Combine(ConfigDir, "config.json");
+    private readonly string _configPath;
 
     private static readonly JsonSerializerOptions _opts = new() { WriteIndented = true };
 
     public AppConfig Config { get; private set; } = new();
 
-    public ConfigurationService() => Load();
+    public ConfigurationService(string? configPath = null)
+    {
+        _configPath = configPath ?? Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.ApplicationData), "ProxmoxDesktop", "config.json");
+        Load();
+    }
 
     public void Load()
     {
         try
         {
-            if (File.Exists(ConfigPath))
-                Config = JsonSerializer.Deserialize<AppConfig>(File.ReadAllText(ConfigPath)) ?? new();
+            if (File.Exists(_configPath))
+                Config = JsonSerializer.Deserialize<AppConfig>(File.ReadAllText(_configPath)) ?? new();
         }
         catch { Config = new(); }
     }
 
-    public void Save()
+    public bool Save()
     {
+        var temporary = _configPath + "." + Guid.NewGuid().ToString("N") + ".tmp";
         try
         {
-            Directory.CreateDirectory(ConfigDir);
-            File.WriteAllText(ConfigPath, JsonSerializer.Serialize(Config, _opts));
+            Directory.CreateDirectory(Path.GetDirectoryName(Path.GetFullPath(_configPath))!);
+            File.WriteAllText(temporary, JsonSerializer.Serialize(Config, _opts));
+            File.Move(temporary, _configPath, overwrite: true);
+            return true;
         }
-        catch { /* non-critical */ }
+        catch { return false; }
+        finally { try { if (File.Exists(temporary)) File.Delete(temporary); } catch { } }
     }
 
     /// <summary>Protects <paramref name="plaintext"/> using Windows DPAPI (current user scope).</summary>

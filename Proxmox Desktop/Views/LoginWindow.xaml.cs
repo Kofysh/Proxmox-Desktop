@@ -32,8 +32,15 @@ public sealed partial class LoginWindow : Window
         };
     }
 
-    private void OnLoginSuccess(IApiClient api)
+    private async void OnLoginSuccess(IApiClient api)
     {
+        if (!_closed && _vm.PersistenceMessage is { } warning && Root.XamlRoot is not null)
+        {
+            var dialog = new ContentDialog { XamlRoot = Root.XamlRoot, Title = "Connection preferences",
+                Content = new TextBlock { Text = warning, TextWrapping = TextWrapping.Wrap }, CloseButtonText = "Continue" };
+            try { await dialog.ShowAsync(); }
+            catch { /* Closing the window also closes its dialog. */ }
+        }
         if (_closed) { api.Dispose(); return; }
         if (_onConnected is not null) _onConnected(api);
         else App.ShowMainWindow(api);

@@ -15,6 +15,7 @@ public sealed partial class ConsoleView : UserControl, IDisposable
     private readonly ConsoleSession? _session;
     private bool _closed;
     private bool _initializing;
+    private bool _administration;
     private CompositionRoundedRectangleGeometry? _viewportGeometry;
     private CompositionGeometricClip? _viewportClip;
     public ConsoleView()
@@ -24,6 +25,22 @@ public sealed partial class ConsoleView : UserControl, IDisposable
     }
 
     public ConsoleView(ConsoleSession session) : this() => _session = session;
+
+    public ConsoleView(ConsoleSession session, bool administration) : this(session)
+    {
+        _administration = administration;
+        if (administration) ConsoleError.Title = "Administration unavailable";
+    }
+
+    public void GoBack()
+    {
+        if (!_closed && ConsoleWebView.CoreWebView2 is { CanGoBack: true } core) core.GoBack();
+    }
+
+    public void Reload()
+    {
+        if (!_closed && ConsoleWebView.CoreWebView2 is { } core) core.Reload();
+    }
 
     protected override AutomationPeer OnCreateAutomationPeer() => new ConsoleViewAutomationPeer(this);
 
@@ -82,10 +99,16 @@ public sealed partial class ConsoleView : UserControl, IDisposable
                 if (!session.IsTrustedEndpoint(args.Uri))
                 {
                     args.Cancel = true;
-                    ShowError("The console redirected to another server. Check the Proxmox address and reverse-proxy access rules.");
+                    ShowError("Navigation outside this Proxmox server was blocked. Check the server address and reverse-proxy access rules.");
                 }
             };
-            core.NewWindowRequested += (_, args) => args.Handled = true;
+            core.NewWindowRequested += (_, args) =>
+            {
+                args.Handled = true;
+                if (_administration && !_closed && session.IsTrustedEndpoint(args.Uri)) core.Navigate(args.Uri);
+            };
+            core.Settings.IsPasswordAutosaveEnabled = false;
+            core.Settings.IsGeneralAutofillEnabled = false;
             core.NavigationCompleted += (_, args) =>
             {
                 if (_closed) return;
@@ -93,7 +116,7 @@ public sealed partial class ConsoleView : UserControl, IDisposable
                 LoadingRing.Visibility = Visibility.Collapsed;
                 if (args.IsSuccess) ConsoleError.IsOpen = false;
                 else
-                    ShowError("The console page could not load. Check the server connection and certificate settings, then reopen the console.");
+                    ShowError("The Proxmox page could not load. Check the server connection and certificate settings, then reopen this view.");
             };
             var cookie = core.CookieManager.CreateCookie("PVEAuthCookie", session.AuthCookieValue,
                 session.Url.IdnHost, "/");
@@ -103,7 +126,7 @@ public sealed partial class ConsoleView : UserControl, IDisposable
             cookie.IsHttpOnly = false;
             cookie.SameSite = CoreWebView2CookieSameSiteKind.Lax;
             // No Expires: this is a session cookie inside an InPrivate profile.
-            core.CookieManager.AddOrUpdateCookie(cookie);
+            if (!string.IsNullOrEmpty(session.AuthCookieValue)) core.CookieManager.AddOrUpdateCookie(cookie);
             // Installing the cookie before navigation also authenticates the
             // page's API calls and WebSocket handshake, just like a browser login.
             core.Navigate(session.Url.AbsoluteUri);

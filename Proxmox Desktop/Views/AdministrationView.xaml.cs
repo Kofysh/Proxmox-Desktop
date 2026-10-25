@@ -51,7 +51,7 @@ public sealed partial class AdministrationView : UserControl, IDisposable
     }
     private void UpdatePage()
     {
-        Heading.Text = _section == AdminSection.Permissions ? "Permissions" : _section.ToString();
+        Heading.Text = _section switch { AdminSection.HighAvailability => "High availability", AdminSection.BackupJobs => "Backup schedules", _ => _section.ToString() };
         Description.Text = _section switch
         {
             AdminSection.Cluster => "Cluster membership, online nodes and quorum. Create a cluster or join an existing one from this server.",

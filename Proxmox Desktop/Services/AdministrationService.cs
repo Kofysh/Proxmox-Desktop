@@ -209,10 +209,16 @@ public static class AdministrationService
             return new(method, path, values);
         }
         if (operation != "create") path += "/" + S(row!.Get(Key(section)));
+        if (section == AdminSection.Firewall && operation != "create")
+        {
+            if (string.IsNullOrEmpty(row!.Get("digest")))
+                throw new ArgumentException("Refresh the firewall rules before changing them; the configuration digest is missing.");
+            values["digest"] = row.Get("digest");
+        }
         if (operation == "delete")
         {
             if (section == AdminSection.Network && row!.Get("type") != "bridge") throw new ArgumentException("Only Linux bridges can be removed here.");
-            return new(method, path, []);
+            return new(method, path, section == AdminSection.Firewall ? values : []);
         }
         switch (section)
         {

@@ -49,7 +49,21 @@ public partial class LoginViewModel : ObservableObject
 
     partial void OnUsernameChanged(string value) { Password = string.Empty; ResetTotp(); }
     partial void OnPasswordChanged(string value) => ResetTotp();
-    partial void OnSelectedRealmChanged(RealmData? value) => ResetTotp();
+    partial void OnSelectedRealmChanged(RealmData? value)
+    {
+        ResetTotp();
+        if (!_loadingEndpoint) ValidateRestoredRealm();
+    }
+
+    private bool _loadingEndpoint;
+    private string? _restoredRealm;
+
+    private void ValidateRestoredRealm()
+    {
+        if (_restoredRealm is null || SelectedRealm?.Realm == _restoredRealm) return;
+        Password = string.Empty;
+        _restoredRealm = null;
+    }
 
     private void ResetTotp()
     {
@@ -99,7 +113,8 @@ public partial class LoginViewModel : ObservableObject
         if (value) return;
         _config.Config.RememberMe = false;
         _config.Config.ProtectedCredential = null;
-        _config.Save();
+        if (!_config.Save())
+            ErrorMessage = "The saved credentials could not be removed. Check access to the application settings and try again.";
     }
 
     // ─── State ──────────────────────────────────────────────────────────────────────────
@@ -138,9 +153,11 @@ public partial class LoginViewModel : ObservableObject
     private async Task LoadEndpointAsync(CancellationToken ct)
     {
         var selectedRealm = SelectedRealm?.Realm ?? _savedRealm;
+        _savedRealm = null;
         var pendingOtp = Otp;
         var pendingTotp = TotpVisible;
         ErrorMessage = null;
+        _loadingEndpoint = true;
         SelectedRealm = null;
         Realms.Clear();
         try
@@ -175,6 +192,8 @@ public partial class LoginViewModel : ObservableObject
         }
         finally
         {
+            _loadingEndpoint = false;
+            ValidateRestoredRealm();
             if (ErrorMessage is not null)
             {
                 _api?.Dispose();
@@ -195,6 +214,11 @@ public partial class LoginViewModel : ObservableObject
             // Always validate the current endpoint before sending credentials.
             await LoadEndpointAsync(ct);
             if (_api is null) return;
+            if (!UseApiToken && (string.IsNullOrEmpty(Password) || SelectedRealm is null))
+            {
+                ErrorMessage = "Enter the password for the selected account and realm.";
+                return;
+            }
             var result = UseApiToken
                 ? await _api.LoginWithTokenAsync(TokenId.Trim(), TokenSecret.Trim(), ct)
                 : await _api.LoginAsync(
@@ -239,7 +263,7 @@ public partial class LoginViewModel : ObservableObject
         if (saved is not null)
         {
             if (UseApiToken) TokenSecret = saved.Secret;
-            else Password = saved.Secret;
+            else { Password = saved.Secret; _restoredRealm = saved.Realm; }
         }
         else if (c.RememberMe)
             PersistenceMessage = "Saved credentials could not be restored. Enter your password or token again.";
@@ -247,6 +271,7 @@ public partial class LoginViewModel : ObservableObject
 
     private void SaveCredentials()
     {
+        PersistenceMessage = null;
         var c           = _config.Config;
         c.Server        = Server;
         c.Port          = Port;
@@ -271,7 +296,7 @@ public partial class LoginViewModel : ObservableObject
                 PersistenceMessage = "Connected, but Windows could not securely save your credentials.";
             }
         }
-        _config.Save();
+        if (!_config.Save()) PersistenceMessage = "Connected, but your connection preferences could not be saved. Check access to your application data folder.";
     }
 
     private static string NormalizeServer(string value)

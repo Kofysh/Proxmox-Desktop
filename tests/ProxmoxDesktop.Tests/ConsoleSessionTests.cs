@@ -8,6 +8,29 @@ namespace ProxmoxDesktop.Tests;
 
 public class ConsoleSessionTests
 {
+    [Fact]
+    public async Task FullAdministrationUsesExistingTicketAtTheExactServerOrigin()
+    {
+        using var api = new ApiClient(new ServerInfo("example.invalid", 8443, true), new Transport());
+        await api.LoginAsync("root", "test-only", "pam");
+        var session = api.CreateAdministrationSession();
+        Assert.Equal("https://example.invalid:8443/", session.Url.AbsoluteUri);
+        Assert.Equal(Ticket, Uri.UnescapeDataString(session.AuthCookieValue));
+        Assert.True(session.SkipSslVerification);
+        Assert.False(session.IsTrustedEndpoint("https://other.invalid:8443/"));
+        Assert.DoesNotContain(Ticket, session.ToString());
+    }
+
+    [Fact]
+    public async Task TokenAdministrationNeverExposesTokenToTheBrowser()
+    {
+        using var api = new ApiClient(new ServerInfo("example.invalid"), new Transport());
+        await api.LoginWithTokenAsync("test@pve!test", "test-only");
+        var session = api.CreateAdministrationSession();
+        Assert.Empty(session.AuthCookieValue);
+        Assert.Equal("https://example.invalid:8006/", session.ToString());
+    }
+
     private const string Ticket = "PVE:root@pam:123::test+/=";
     private sealed class Transport : HttpMessageHandler
     {

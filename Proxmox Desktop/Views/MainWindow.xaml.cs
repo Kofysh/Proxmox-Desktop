@@ -18,6 +18,7 @@ public sealed partial class MainWindow : Window
     private MachineData? _displayedMachine;
     private HistoryView? _historyView;
     private AdministrationView? _administrationView;
+    private FullAdministrationView? _fullAdministrationView;
 
     public MainWindow(ApiClient api)
     {
@@ -49,7 +50,7 @@ public sealed partial class MainWindow : Window
         {
             if (args.PropertyName == nameof(MainViewModel.SelectedMachine)) UpdateMachineDetails();
         };
-        Closed += (_, _) => { _closed = true; CloseConsole(); CloseHistory(); _administrationView?.Dispose(); _vm.Dispose(); };
+        Closed += (_, _) => { _closed = true; CloseConsole(); CloseHistory(); _administrationView?.Dispose(); _fullAdministrationView?.Dispose(); _vm.Dispose(); };
     }
 
     private async Task<bool> ShowDialogAsync(string title, string message, bool confirm = false)
@@ -75,6 +76,16 @@ public sealed partial class MainWindow : Window
 
     private async void Root_Loaded(object sender, RoutedEventArgs e) => await _vm.RefreshAsync();
 
+    private void Workspace_SizeChanged(object sender, SizeChangedEventArgs e)
+    {
+        if (SearchLayout is null || MachineCounts is null) return;
+        var narrow = e.NewSize.Width < 760;
+        SearchLayout.ColumnDefinitions[1].Width = narrow ? new GridLength(0) : GridLength.Auto;
+        SearchLayout.RowDefinitions[1].Height = narrow ? GridLength.Auto : new GridLength(0);
+        Grid.SetColumn(MachineCounts, narrow ? 0 : 1);
+        Grid.SetRow(MachineCounts, narrow ? 1 : 0);
+    }
+
     private async Task<ContentDialogResult> ShowAdministrationDialogAsync(ContentDialog dialog)
     {
         await _dialogGate.WaitAsync();
@@ -95,7 +106,18 @@ public sealed partial class MainWindow : Window
         _vm.CloseMachine();
         _administrationView?.Dispose();
         _administrationView = null;
+        _fullAdministrationView?.Dispose();
+        _fullAdministrationView = null;
         AdministrationHost.Content = null;
+        if (section == "FullAdministration")
+        {
+            MachineWorkspace.Visibility = Visibility.Collapsed;
+            AdministrationHost.Visibility = Visibility.Visible;
+            _fullAdministrationView = new FullAdministrationView();
+            _fullAdministrationView.Configure(_vm.Connections);
+            AdministrationHost.Content = _fullAdministrationView;
+            return;
+        }
         if (Enum.TryParse<AdminSection>(section, out var admin))
         {
             MachineWorkspace.Visibility = Visibility.Collapsed;
@@ -187,12 +209,17 @@ public sealed partial class MainWindow : Window
     private void AddServer_Tapped(object sender, TappedRoutedEventArgs e) => App.OpenLogin(AddConnection);
     private void SignOut_Tapped(object sender, TappedRoutedEventArgs e) => SignOut();
     private void AddConnection(IApiClient api) { if (_closed) api.Dispose(); else _vm.AddConnection(api); }
-    private void SignOut()
+    private async void SignOut()
     {
         var config = new ConfigurationService();
         config.Config.RememberMe = false;
         config.Config.ProtectedCredential = null;
-        config.Save();
+        if (!config.Save())
+        {
+            await ShowDialogAsync("Saved credentials could not be removed", "Your session will close. Windows could not update the application settings; remove the saved credentials before using Remember me again.");
+            Close();
+            return;
+        }
         App.OpenLogin();
         Close();
     }
