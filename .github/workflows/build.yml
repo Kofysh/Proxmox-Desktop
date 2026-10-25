@@ -26,6 +26,8 @@ jobs:
       - uses: actions/setup-dotnet@v5
         with:
           dotnet-version: '10.0.x'
+      - name: Verify Windows credential protection
+        run: dotnet test tests/ProxmoxDesktop.Tests/ProxmoxDesktop.Tests.csproj --configuration Release
       - name: Restore native WinUI dependencies
         run: ./scripts/Build-WinUI.ps1 -Mode Restore
       - name: Compile native WinUI XAML and CSharp

@@ -14,7 +14,7 @@
             <Grid.RowDefinitions><RowDefinition Height="Auto"/><RowDefinition Height="*"/><RowDefinition Height="Auto"/></Grid.RowDefinitions>
             <StackPanel Spacing="8" Margin="0,0,0,24">
                 <TextBlock Text="Connect to Proxmox" Style="{ThemeResource TitleTextBlockStyle}"/>
-                <TextBlock Text="Your infrastructure, in one place." Foreground="{ThemeResource TextFillColorSecondaryBrush}"/>
+                <TextBlock TextWrapping="Wrap" Text="Your infrastructure, in one place." Foreground="{ThemeResource TextFillColorSecondaryBrush}"/>
             </StackPanel>
             <ScrollViewer Grid.Row="1" VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled" IsEnabled="{Binding IsBusy, Converter={StaticResource Not}}">
                 <StackPanel Spacing="18" Padding="0,0,12,12">
@@ -34,12 +34,17 @@
                             <TextBlock Text="Load the realms available on your server before connecting." Style="{ThemeResource CaptionTextBlockStyle}" Foreground="{ThemeResource TextFillColorSecondaryBrush}" TextWrapping="Wrap"/>
                         </StackPanel>
                         <TextBox AutomationProperties.AutomationId="Username" Header="Username" PlaceholderText="root" Text="{Binding Username, Mode=TwoWay, UpdateSourceTrigger=PropertyChanged}"/>
-                        <PasswordBox x:Name="PasswordInput" AutomationProperties.AutomationId="Password" Header="Password" PasswordChanged="PasswordInput_Changed" PasswordRevealMode="Peek"/>
+                        <PasswordBox x:Name="PasswordInput" AutomationProperties.AutomationId="Password" Header="Password" Password="{Binding Password, Mode=TwoWay}" PasswordRevealMode="Peek"/>
                         <TextBox Header="Two-factor authentication code" Text="{Binding Otp, Mode=TwoWay, UpdateSourceTrigger=PropertyChanged}" Visibility="{Binding TotpVisible, Converter={StaticResource BoolVisibility}}"/>
                     </StackPanel>
                     <StackPanel Spacing="18" Visibility="{Binding UseApiToken, Converter={StaticResource BoolVisibility}}">
                         <TextBox AutomationProperties.AutomationId="TokenId" Header="API token ID" PlaceholderText="user@realm!tokenid" Text="{Binding TokenId, Mode=TwoWay, UpdateSourceTrigger=PropertyChanged}"/>
-                        <PasswordBox x:Name="TokenSecretInput" AutomationProperties.AutomationId="TokenSecret" Header="API token secret" PasswordChanged="TokenSecretInput_Changed" PasswordRevealMode="Peek"/>
+                        <PasswordBox x:Name="TokenSecretInput" AutomationProperties.AutomationId="TokenSecret" Header="API token secret" Password="{Binding TokenSecret, Mode=TwoWay}" PasswordRevealMode="Peek"/>
+                    </StackPanel>
+                    <StackPanel Spacing="6">
+                        <CheckBox AutomationProperties.AutomationId="RememberMe" Content="Remember me" IsChecked="{Binding RememberMe, Mode=TwoWay}"/>
+                        <TextBlock Text="Save this connection's password or API token encrypted for your Windows account. Two-factor codes are never saved." TextWrapping="Wrap" Style="{ThemeResource CaptionTextBlockStyle}" Foreground="{ThemeResource TextFillColorSecondaryBrush}"/>
+                        <TextBlock Text="{Binding PersistenceMessage}" TextWrapping="Wrap" Visibility="{Binding PersistenceMessage, Converter={StaticResource HasText}}"/>
                     </StackPanel>
                     <CheckBox AutomationProperties.AutomationId="SkipSsl" Content="Ignore SSL certificate validation" IsChecked="{Binding SkipSsl, Mode=TwoWay}"/>
                 </StackPanel>

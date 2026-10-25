@@ -18,6 +18,12 @@
                 <NavigationViewItem Content="Containers" Tag="Containers"><NavigationViewItem.Icon><SymbolIcon Symbol="AllApps"/></NavigationViewItem.Icon></NavigationViewItem>
                 <NavigationViewItem Content="Activity" Tag="Activity"><NavigationViewItem.Icon><SymbolIcon Symbol="List"/></NavigationViewItem.Icon></NavigationViewItem>
                 <NavigationViewItemSeparator/>
+                <NavigationViewItem Content="Cluster" Tag="Cluster" AutomationProperties.AutomationId="NavigateCluster"><NavigationViewItem.Icon><SymbolIcon Symbol="Library"/></NavigationViewItem.Icon></NavigationViewItem>
+                <NavigationViewItem Content="Pools" Tag="Pools" AutomationProperties.AutomationId="NavigatePools"><NavigationViewItem.Icon><SymbolIcon Symbol="Library"/></NavigationViewItem.Icon></NavigationViewItem>
+                <NavigationViewItem Content="High availability" Tag="HighAvailability" AutomationProperties.AutomationId="NavigateHighAvailability"><NavigationViewItem.Icon><SymbolIcon Symbol="Library"/></NavigationViewItem.Icon></NavigationViewItem>
+                <NavigationViewItem Content="Replication" Tag="Replication" AutomationProperties.AutomationId="NavigateReplication"><NavigationViewItem.Icon><SymbolIcon Symbol="Library"/></NavigationViewItem.Icon></NavigationViewItem>
+                <NavigationViewItem Content="Backup schedules" Tag="BackupJobs" AutomationProperties.AutomationId="NavigateBackupJobs"><NavigationViewItem.Icon><SymbolIcon Symbol="Library"/></NavigationViewItem.Icon></NavigationViewItem>
+                <NavigationViewItem Content="Firewall" Tag="Firewall" AutomationProperties.AutomationId="NavigateFirewall"><NavigationViewItem.Icon><SymbolIcon Symbol="Library"/></NavigationViewItem.Icon></NavigationViewItem>
                 <NavigationViewItem Content="Nodes" Tag="Nodes" AutomationProperties.AutomationId="NavigateNodes"><NavigationViewItem.Icon><SymbolIcon Symbol="Library"/></NavigationViewItem.Icon></NavigationViewItem>
                 <NavigationViewItem Content="Storage" Tag="Storage" AutomationProperties.AutomationId="NavigateStorage"><NavigationViewItem.Icon><SymbolIcon Symbol="Save"/></NavigationViewItem.Icon></NavigationViewItem>
                 <NavigationViewItem Content="Network" Tag="Network" AutomationProperties.AutomationId="NavigateNetwork"><NavigationViewItem.Icon><SymbolIcon Symbol="World"/></NavigationViewItem.Icon></NavigationViewItem>

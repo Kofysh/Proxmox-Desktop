@@ -16,6 +16,7 @@ public sealed partial class AdministrationView : UserControl, IDisposable
     private ActivityLogService? _activity;
     private CancellationTokenSource? _request;
     private readonly CancellationTokenSource _lifetime = new();
+    private bool _clusterExists;
     private bool _ready, _changing, _busy, _disposed;
     private string? _loadedServer;
     private ApiClient? Api => (ServerPicker.SelectedItem as ServerConnection)?.Api;
@@ -23,7 +24,19 @@ public sealed partial class AdministrationView : UserControl, IDisposable
     private string Storage => StoragePicker.SelectedItem?.ToString() ?? "";
     private ResourceRow? Selected => Resources.SelectedItem as ResourceRow;
 
-    public AdministrationView() { InitializeComponent(); }
+    public AdministrationView()
+    {
+        InitializeComponent();
+        SizeChanged += (_, e) =>
+        {
+            var narrow = e.NewSize.Width < 760;
+            ResourceLayout.ColumnDefinitions[0].Width = new GridLength(narrow ? 1 : 3, GridUnitType.Star);
+            ResourceLayout.ColumnDefinitions[1].Width = new GridLength(narrow ? 0 : 2, GridUnitType.Star);
+            ResourceLayout.RowDefinitions[1].Height = narrow ? new GridLength(1, GridUnitType.Star) : new GridLength(0);
+            Grid.SetRow(DetailsPane, narrow ? 1 : 0);
+            Grid.SetColumn(DetailsPane, narrow ? 0 : 1);
+        };
+    }
     public void Configure(IEnumerable<ServerConnection> connections, AdminSection section,
         Func<IReadOnlyList<MachineData>> machines, Func<ContentDialog, Task<ContentDialogResult>> dialog, ActivityLogService activity)
     {
@@ -41,6 +54,12 @@ public sealed partial class AdministrationView : UserControl, IDisposable
         Heading.Text = _section == AdminSection.Permissions ? "Permissions" : _section.ToString();
         Description.Text = _section switch
         {
+            AdminSection.Cluster => "Cluster membership, online nodes and quorum. Create a cluster or join an existing one from this server.",
+            AdminSection.Pools => "Organize infrastructure with resource pools.",
+            AdminSection.HighAvailability => "Manage HA resources and their requested state. Check Tasks for execution results.",
+            AdminSection.Replication => "Manage local storage replication jobs between cluster nodes.",
+            AdminSection.BackupJobs => "Manage scheduled cluster backup jobs.",
+            AdminSection.Firewall => "Manage ordered datacenter firewall rules. New rules are disabled by default; review before enabling.",
             AdminSection.Nodes => "Cluster nodes, health and current resource usage.",
             AdminSection.Storage => "Storage configuration and usage on the selected node. Add directory storage or edit existing storage settings.",
             AdminSection.Network => "Manage Linux bridges. Changes are staged until you explicitly apply them. Other interface types are available for inspection.",
@@ -55,9 +74,11 @@ public sealed partial class AdministrationView : UserControl, IDisposable
         StoragePicker.Visibility = _section == AdminSection.Backups ? Visibility.Visible : Visibility.Collapsed;
         SectionPicker.Visibility = _section is AdminSection.Users or AdminSection.Groups or AdminSection.Roles or AdminSection.Permissions ? Visibility.Visible : Visibility.Collapsed;
         var readOnly = _section is AdminSection.Nodes or AdminSection.Tasks;
+        JoinButton.Visibility = _section == AdminSection.Cluster ? Visibility.Visible : Visibility.Collapsed;
         CreateButton.Visibility = DeleteButton.Visibility = readOnly ? Visibility.Collapsed : Visibility.Visible;
-        CreateButton.Content = _section switch { AdminSection.Storage => "Add directory", AdminSection.Network => "Add bridge", AdminSection.Backups => "Back up machine", AdminSection.Permissions => "Add permission", _ => "Add" };
-        EditButton.Visibility = readOnly || _section is AdminSection.Backups or AdminSection.Permissions ? Visibility.Collapsed : Visibility.Visible;
+        CreateButton.Content = _section switch { AdminSection.Cluster => "Create cluster", AdminSection.Storage => "Add directory", AdminSection.Network => "Add bridge", AdminSection.Backups => "Back up machine", AdminSection.Permissions => "Add permission", _ => "Add" };
+        if (_section == AdminSection.Cluster) DeleteButton.Visibility = Visibility.Collapsed;
+        EditButton.Visibility = readOnly || _section == AdminSection.Cluster || _section is AdminSection.Backups or AdminSection.Permissions ? Visibility.Collapsed : Visibility.Visible;
         ApplyButton.Visibility = RevertButton.Visibility = _section == AdminSection.Network ? Visibility.Visible : Visibility.Collapsed;
         TasksButton.Visibility = AdministrationService.NeedsNode(_section) && _section != AdminSection.Tasks ? Visibility.Visible : Visibility.Collapsed;
         UpdateButtons();
@@ -66,6 +87,8 @@ public sealed partial class AdministrationView : UserControl, IDisposable
     {
         var ready = !_busy && Loading.Visibility != Visibility.Visible && Api is not null;
         CreateButton.IsEnabled = ready && (!AdministrationService.NeedsNode(_section) || Node.Length > 0) && (_section != AdminSection.Backups || Storage.Length > 0);
+        if (_section == AdminSection.Cluster) CreateButton.IsEnabled &= !_clusterExists;
+        JoinButton.IsEnabled = ready && !_clusterExists;
         EditButton.IsEnabled = DeleteButton.IsEnabled = ready && Selected is not null && (_section != AdminSection.Network || Selected.Get("type") == "bridge");
         ApplyButton.IsEnabled = RevertButton.IsEnabled = ready && Node.Length > 0;
         ServerPicker.IsEnabled = NodePicker.IsEnabled = StoragePicker.IsEnabled = SectionPicker.IsEnabled = !_busy;
@@ -122,6 +145,7 @@ public sealed partial class AdministrationView : UserControl, IDisposable
                 }
             }
             if (request.IsCancellationRequested || _disposed) return;
+            if (section == AdminSection.Cluster) _clusterExists = data.Any(r => ResourceRow.Text(r, "type") == "cluster");
             var rows = data.Select(row => AdministrationService.Row(section, row)).ToArray();
             Resources.ItemsSource = rows;
             CountLabel.Text = rows.Length == 0 ? "No resources visible to your account." : $"{rows.Length} resource(s) · Updated {DateTime.Now:HH:mm:ss}";
@@ -148,6 +172,36 @@ public sealed partial class AdministrationView : UserControl, IDisposable
         catch (Exception ex) { if (!_disposed && Selected == row) Details.Text = row.Details + "\n\n" + ex.Message; }
     }
     private void Error(string message) { Notice.Severity = InfoBarSeverity.Error; Notice.Message = message; Notice.IsOpen = true; }
+    private async void Join_Click(object sender, RoutedEventArgs e)
+    {
+        if (_busy || _disposed || _clusterExists || Api is not { } api || _dialog is null) return;
+        _busy = true; UpdateButtons();
+        try
+        {
+            var result = await FormAsync("Join cluster",
+                [new("hostname", "Existing cluster host", Required: true), new("password", "Root password on cluster host", Required: true, Secret: true),
+                 new("fingerprint", "Cluster host certificate fingerprint", Required: true), new("link0", "Local cluster network address (optional)")],
+                input => {
+                    foreach (var key in new[] { "hostname", "password", "fingerprint" })
+                        if (string.IsNullOrWhiteSpace(input.GetValueOrDefault(key))) throw new ArgumentException($"{key} is required.");
+                    return new(System.Net.Http.HttpMethod.Post, "cluster/config/join", new(input));
+                });
+            if (result is null || _disposed) return;
+            var confirm = new ContentDialog { Title = "Join this server to the cluster?",
+                Content = new TextBlock { Text = $"Server: {api.Host}\nCluster host: {result["hostname"]}\nThe local cluster configuration will be replaced. This node must not contain guests. Joining can interrupt the connection; reconnect afterward.", TextWrapping = TextWrapping.Wrap },
+                PrimaryButtonText = "Join cluster", CloseButtonText = "Cancel", DefaultButton = ContentDialogButton.Close };
+            if (await _dialog(confirm) != ContentDialogResult.Primary || _disposed) return;
+            if (string.IsNullOrWhiteSpace(result["link0"])) result.Remove("link0");
+            await api.ChangeResourceAsync(System.Net.Http.HttpMethod.Post, "cluster/config/join", result, _lifetime.Token);
+            result.Clear();
+            await ReloadAsync();
+            Notice.Severity = InfoBarSeverity.Informational; Notice.Message = "Join request accepted. Reconnect if the cluster certificate changed, then verify membership and Tasks."; Notice.IsOpen = true;
+        }
+        catch (OperationCanceledException) { }
+        catch (Exception ex) { if (!_disposed) Error("Join result could not be confirmed. Refresh cluster membership before retrying. " + ex.Message); }
+        finally { _busy = false; if (!_disposed) UpdateButtons(); }
+    }
+
     private async void Create_Click(object sender, RoutedEventArgs e) => await ChangeAsync("create");
     private async void Edit_Click(object sender, RoutedEventArgs e) => await ChangeAsync("edit");
     private async void Delete_Click(object sender, RoutedEventArgs e) => await ChangeAsync("delete");
@@ -188,6 +242,13 @@ public sealed partial class AdministrationView : UserControl, IDisposable
                 var confirm = new ContentDialog { Title = "Confirm change", Content = new TextBlock { Text = $"Server: {api.Host}\n{message}", TextWrapping = TextWrapping.Wrap }, PrimaryButtonText = "Confirm", CloseButtonText = "Cancel", DefaultButton = ContentDialogButton.Close };
                 if (await _dialog(confirm) != ContentDialogResult.Primary || _disposed) return;
             }
+            if (section is AdminSection.Cluster or AdminSection.Firewall or AdminSection.HighAvailability && operation is "create" or "edit")
+            {
+                var confirm = new ContentDialog { Title = "Confirm infrastructure change",
+                    Content = new TextBlock { Text = $"Server: {api.Host}\n{section}: {operation}\n" + string.Join("\n", fields.Where(p => p.Key != "password").Select(p => $"{p.Key}: {p.Value}")),
+                        TextWrapping = TextWrapping.Wrap }, PrimaryButtonText = "Confirm", CloseButtonText = "Cancel", DefaultButton = ContentDialogButton.Close };
+                if (await _dialog(confirm) != ContentDialogResult.Primary || _disposed) return;
+            }
             var change = AdministrationService.Prepare(section, operation, node, storage, row, fields);
             var data = await api.ChangeResourceAsync(change.Method, change.Path, change.Values, _lifetime.Token);
             if (_disposed) return;
@@ -209,7 +270,7 @@ public sealed partial class AdministrationView : UserControl, IDisposable
 
     private async Task<Dictionary<string, string>?> FormAsync(string title, IReadOnlyList<AdminField> fields, Func<IReadOnlyDictionary<string, string>, ApiChange> validate)
     {
-        var panel = new StackPanel { Spacing = 12, MinWidth = 320 };
+        var panel = new StackPanel { Spacing = 12, HorizontalAlignment = HorizontalAlignment.Stretch };
         var errors = new InfoBar { Severity = InfoBarSeverity.Error, IsClosable = false };
         panel.Children.Add(errors);
         var controls = new Dictionary<string, Control>();

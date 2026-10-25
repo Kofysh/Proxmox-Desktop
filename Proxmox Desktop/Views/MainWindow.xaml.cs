@@ -187,5 +187,13 @@ public sealed partial class MainWindow : Window
     private void AddServer_Tapped(object sender, TappedRoutedEventArgs e) => App.OpenLogin(AddConnection);
     private void SignOut_Tapped(object sender, TappedRoutedEventArgs e) => SignOut();
     private void AddConnection(IApiClient api) { if (_closed) api.Dispose(); else _vm.AddConnection(api); }
-    private void SignOut() { App.OpenLogin(); Close(); }
+    private void SignOut()
+    {
+        var config = new ConfigurationService();
+        config.Config.RememberMe = false;
+        config.Config.ProtectedCredential = null;
+        config.Save();
+        App.OpenLogin();
+        Close();
+    }
 }

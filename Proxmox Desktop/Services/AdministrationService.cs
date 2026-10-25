@@ -7,7 +7,7 @@ using ProxmoxDesktop.Api;
 
 namespace ProxmoxDesktop.Services;
 
-public enum AdminSection { Nodes, Storage, Network, Backups, Users, Groups, Roles, Permissions, Tasks }
+public enum AdminSection { Cluster, Pools, HighAvailability, Replication, BackupJobs, Firewall, Nodes, Storage, Network, Backups, Users, Groups, Roles, Permissions, Tasks }
 public sealed record AdminField(string Key, string Label, string Value = "", bool Required = false, bool Secret = false, bool Toggle = false, IReadOnlyList<string>? Choices = null);
 public sealed record ApiChange(HttpMethod Method, string Path, Dictionary<string, string> Values);
 public sealed record ResourceRow(string Title, string Summary, string Details, Dictionary<string, JsonElement> Values)
@@ -41,6 +41,12 @@ public static class AdministrationService
     public static bool NeedsNode(AdminSection section) => section is AdminSection.Storage or AdminSection.Network or AdminSection.Backups or AdminSection.Tasks;
     public static string Path(AdminSection section, string node = "", string storage = "") => section switch
     {
+        AdminSection.Cluster => "cluster/status",
+        AdminSection.Pools => "pools",
+        AdminSection.HighAvailability => "cluster/ha/resources",
+        AdminSection.Replication => "cluster/replication",
+        AdminSection.BackupJobs => "cluster/backup",
+        AdminSection.Firewall => "cluster/firewall/rules",
         AdminSection.Nodes => "nodes",
         AdminSection.Storage => "storage",
         AdminSection.Network => $"nodes/{S(node)}/network",
@@ -55,6 +61,9 @@ public static class AdministrationService
     private static string S(string value) => ApiClient.Segment(value);
     public static string Key(AdminSection section) => section switch
     {
+        AdminSection.Cluster => "name", AdminSection.Pools => "poolid",
+        AdminSection.HighAvailability => "sid", AdminSection.Replication => "id",
+        AdminSection.BackupJobs => "id", AdminSection.Firewall => "pos",
         AdminSection.Nodes => "node", AdminSection.Storage => "storage", AdminSection.Network => "iface",
         AdminSection.Backups => "volid", AdminSection.Users => "userid", AdminSection.Groups => "groupid",
         AdminSection.Roles => "roleid", AdminSection.Permissions => "path", AdminSection.Tasks => "upid", _ => ""
@@ -69,6 +78,16 @@ public static class AdministrationService
         string details;
         switch (section)
         {
+            case AdminSection.Cluster:
+                summary = V("type") == "cluster" ? $"Cluster · Quorate: {V("quorate")} · Nodes: {V("nodes")}" : $"Node · Online: {V("online")} · Votes: {V("votes")}";
+                details = string.Join("\n", values.Select(p => $"{p.Key}: {p.Value}")); break;
+            case AdminSection.Pools:
+            case AdminSection.HighAvailability:
+            case AdminSection.Replication:
+            case AdminSection.BackupJobs:
+            case AdminSection.Firewall:
+                summary = string.Join(" · ", values.Where(p => p.Key != Key(section)).Take(5).Select(p => $"{p.Key}: {p.Value}"));
+                details = string.Join("\n", values.Select(p => $"{p.Key}: {p.Value}")); break;
             case AdminSection.Nodes:
                 summary = $"{V("status")} · CPU {Percent(V("cpu"))} · {Bytes("mem")} / {Bytes("maxmem")} RAM";
                 details = $"Node: {title}\nStatus: {V("status")}\nCPU: {Percent(V("cpu"))}\nMemory: {Bytes("mem")} / {Bytes("maxmem")}\nUptime: {V("uptime")} seconds"; break;
@@ -107,6 +126,16 @@ public static class AdministrationService
         string V(string key, string fallback = "") => row is null ? fallback : row.Get(key);
         return section switch
         {
+            AdminSection.Cluster => [new("clustername", "Cluster name", Required: true), new("link0", "Cluster network address (optional)")],
+            AdminSection.Pools => row is null ? [new("poolid", "Pool ID", Required: true), new("comment", "Comment")] : [new("comment", "Comment", V("comment"))],
+            AdminSection.HighAvailability => row is null
+                ? [new("sid", "Resource (vm:100 or ct:100)", Required: true), new("state", "Requested state", "started", Choices: ["started", "stopped", "enabled", "disabled", "ignored"])]
+                : [new("state", "Requested state", V("state"), Choices: ["started", "stopped", "enabled", "disabled", "ignored"]), new("comment", "Comment", V("comment"))],
+            AdminSection.Replication => row is null
+                ? [new("id", "Job ID (VMID-job, for example 100-0)", Required: true), new("target", "Target node", Required: true), new("schedule", "Schedule", "*/15", true)]
+                : [new("schedule", "Schedule", V("schedule"), true), new("disable", "Disabled", V("disable", "0"), Toggle: true)],
+            AdminSection.BackupJobs => [new("storage", "Backup storage ID", V("storage"), true), new("schedule", "Schedule", V("schedule", "daily"), true), new("vmid", "VMIDs (comma separated; blank = all)", V("vmid")), new("enabled", "Enabled", V("enabled", "1"), Toggle: true), new("mode", "Mode", V("mode", "snapshot"), Choices: ["snapshot", "suspend", "stop"]), new("compress", "Compression", V("compress", "zstd"), Choices: ["zstd", "lzo", "gzip", "0"])],
+            AdminSection.Firewall => [new("type", "Direction", V("type", "in"), Choices: ["in", "out", "forward"]), new("action", "Action", V("action", "ACCEPT"), Choices: ["ACCEPT", "DROP", "REJECT"]), new("source", "Source (optional)", V("source")), new("dest", "Destination (optional)", V("dest")), new("proto", "Protocol (optional)", V("proto")), new("dport", "Destination ports (optional)", V("dport")), new("comment", "Comment", V("comment")), new("enable", "Enabled", V("enable", "0"), Toggle: true)],
             AdminSection.Storage => row is null
                 ? [new("storage", "Storage ID", Required: true), new("path", "Directory path on the server", Required: true), new("content", "Content types (comma separated)", "images,rootdir,iso,backup", true), new("nodes", "Restrict to nodes (comma separated, blank = all)"), new("shared", "Shared storage", "0", Toggle: true)]
                 : [new("content", "Content types (comma separated)", V("content"), true), new("nodes", "Restrict to nodes (comma separated, blank = all)", V("nodes")), new("disable", "Disable storage", V("disable", "0"), Toggle: true)],
@@ -153,6 +182,13 @@ public static class AdministrationService
             if (section != AdminSection.Network) throw new ArgumentException("Only network changes can be applied or reverted.");
             return new(method, path, []);
         }
+        if (section == AdminSection.Cluster)
+        {
+            if (operation != "create") throw new ArgumentException("Cluster membership cannot be edited or removed here.");
+            Identifier(values["clustername"], "Cluster name");
+            if (string.IsNullOrWhiteSpace(values.GetValueOrDefault("link0"))) values.Remove("link0");
+            return new(HttpMethod.Post, "cluster/config", values);
+        }
         if (section is AdminSection.Nodes or AdminSection.Tasks) throw new ArgumentException("This view is read only.");
         if (section is AdminSection.Backups or AdminSection.Permissions && operation == "edit") throw new ArgumentException("This resource cannot be edited here.");
         if (section == AdminSection.Permissions)
@@ -180,6 +216,23 @@ public static class AdministrationService
         }
         switch (section)
         {
+            case AdminSection.Pools:
+                if (operation == "create") Identifier(values["poolid"], "Pool ID");
+                break;
+            case AdminSection.HighAvailability:
+                if (operation == "create" && !Regex.IsMatch(values["sid"], "^(vm|ct):[1-9][0-9]+$")) throw new ArgumentException("Use a resource ID such as vm:100 or ct:100.");
+                break;
+            case AdminSection.Replication:
+                if (operation == "create")
+                {
+                    if (!Regex.IsMatch(values["id"], "^[1-9][0-9]+-[0-9]+$")) throw new ArgumentException("Use a job ID such as 100-0.");
+                    values["type"] = "local";
+                }
+                break;
+            case AdminSection.BackupJobs:
+                if (string.IsNullOrWhiteSpace(values.GetValueOrDefault("vmid"))) { values.Remove("vmid"); values["all"] = "1"; }
+                else values["all"] = "0";
+                break;
             case AdminSection.Storage:
                 if (operation == "create")
                 {

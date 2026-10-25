@@ -14,6 +14,7 @@
                 <ComboBox x:Name="StoragePicker" Header="Backup storage" Width="180" Visibility="Collapsed" SelectionChanged="Scope_SelectionChanged" AutomationProperties.AutomationId="AdminBackupStorage"/>
                 <ComboBox x:Name="SectionPicker" Header="Manage" Width="180" Visibility="Collapsed" SelectionChanged="Section_SelectionChanged" AutomationProperties.AutomationId="AdminSection"><ComboBoxItem Content="Users" Tag="Users"/><ComboBoxItem Content="Groups" Tag="Groups"/><ComboBoxItem Content="Roles" Tag="Roles"/><ComboBoxItem Content="Permissions" Tag="Permissions"/></ComboBox>
                 <Button x:Name="CreateButton" Content="Add" Click="Create_Click" VerticalAlignment="Bottom" AutomationProperties.AutomationId="AdminCreate"/>
+                <Button x:Name="JoinButton" Content="Join cluster" Click="Join_Click" Visibility="Collapsed" VerticalAlignment="Bottom" AutomationProperties.AutomationId="AdminJoinCluster"/>
                 <Button x:Name="EditButton" Content="Edit" Click="Edit_Click" VerticalAlignment="Bottom" AutomationProperties.AutomationId="AdminEdit"/>
                 <Button x:Name="DeleteButton" Content="Remove" Click="Delete_Click" VerticalAlignment="Bottom" AutomationProperties.AutomationId="AdminDelete"/>
                 <Button x:Name="ApplyButton" Content="Apply changes" Click="Apply_Click" Visibility="Collapsed" VerticalAlignment="Bottom"/>
@@ -26,13 +27,14 @@
             <ProgressBar x:Name="Loading" IsIndeterminate="True" Visibility="Collapsed"/>
             <TextBlock x:Name="CountLabel" AutomationProperties.AutomationId="AdminCount" Style="{ThemeResource CaptionTextBlockStyle}"/>
         </StackPanel>
-        <Grid Grid.Row="3" ColumnSpacing="16">
+        <Grid x:Name="ResourceLayout" Grid.Row="3" ColumnSpacing="16" RowSpacing="12">
+            <Grid.RowDefinitions><RowDefinition Height="*"/><RowDefinition Height="0"/></Grid.RowDefinitions>
             <Grid.ColumnDefinitions><ColumnDefinition Width="3*"/><ColumnDefinition Width="2*"/></Grid.ColumnDefinitions>
             <ListView x:Name="Resources" SelectionMode="Single" SelectionChanged="Resources_SelectionChanged" AutomationProperties.AutomationId="AdminResources">
                 <ListView.ItemContainerStyle><Style TargetType="ListViewItem"><Setter Property="HorizontalContentAlignment" Value="Stretch"/><Setter Property="Padding" Value="0"/><Setter Property="Margin" Value="0,0,0,8"/></Style></ListView.ItemContainerStyle>
                 <ListView.ItemTemplate><DataTemplate><Border Style="{StaticResource CardStyle}"><StackPanel Spacing="6"><TextBlock Text="{Binding Title}" FontWeight="SemiBold" TextWrapping="Wrap"/><TextBlock Text="{Binding Summary}" Foreground="{ThemeResource TextFillColorSecondaryBrush}" TextWrapping="Wrap"/></StackPanel></Border></DataTemplate></ListView.ItemTemplate>
             </ListView>
-            <ScrollViewer Grid.Column="1" VerticalScrollBarVisibility="Auto"><Border Style="{StaticResource CardStyle}"><TextBlock x:Name="Details" Text="Select a resource to see its details." TextWrapping="Wrap" IsTextSelectionEnabled="True" AutomationProperties.AutomationId="AdminDetails"/></Border></ScrollViewer>
+            <ScrollViewer x:Name="DetailsPane" Grid.Column="1" VerticalScrollBarVisibility="Auto"><Border Style="{StaticResource CardStyle}"><TextBlock x:Name="Details" Text="Select a resource to see its details." TextWrapping="Wrap" IsTextSelectionEnabled="True" AutomationProperties.AutomationId="AdminDetails"/></Border></ScrollViewer>
         </Grid>
     </Grid>
 </UserControl>
