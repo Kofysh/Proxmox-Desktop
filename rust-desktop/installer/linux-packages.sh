@@ -1,0 +1,104 @@
+#!/usr/bin/env bash
+# Build reproducible x86-64 Linux packages of Proxmox Desktop:
+#   proxmox-desktop_<version>-<release>_amd64.deb
+#   proxmox-desktop-<version>-<release>.x86_64.rpm
+#   proxmox-desktop-<version>-<release>-x86_64.pkg.tar.zst
+#
+# Usage: linux-packages.sh [--version V] [--release N] BINARY OUTPUT_DIR
+#
+# BINARY is the release build (e.g. target/release/proxmox-desktop); it is
+# installed as /usr/bin/proxmox-desktop. The version defaults to app/Cargo.toml.
+# Timestamps come from SOURCE_DATE_EPOCH, else the last git commit, so the
+# same inputs give byte-identical packages.
+#
+# nFPM is taken from $NFPM when set, otherwise a pinned release is downloaded,
+# checksum-verified and cached in target/packaging-tools. Nothing is installed
+# system-wide and nothing is published.
+set -euo pipefail
+
+NFPM_VERSION=2.49.0
+NFPM_SHA256=2afaa5ffb5e3493402e31e7c67a5a1fb42133e3f66fc315ca0051934125561c7
+
+usage() { sed -n '2,17p' "$0" | sed 's/^# \{0,1\}//'; exit "${1:-2}"; }
+
+version="" release=1
+while [[ $# -gt 0 ]]; do
+  case "$1" in
+    --version) version="${2:?}"; shift 2 ;;
+    --release) release="${2:?}"; shift 2 ;;
+    -h|--help) usage 0 ;;
+    --) shift; break ;;
+    -*) echo "Unknown option: $1" >&2; usage ;;
+    *) break ;;
+  esac
+done
+[[ $# -eq 2 ]] || usage
+binary="$1" out="$2"
+
+here="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
+desktop="$(dirname "$here")"
+repo="$(dirname "$desktop")"
+assets="$here/linux"
+
+[[ -f "$binary" && -x "$binary" ]] || { echo "Binary not found or not executable: $binary" >&2; exit 1; }
+case "$(file -b "$binary" 2>/dev/null || echo unknown)" in
+  *ELF\ 64-bit*x86-64*|unknown) ;;
+  *) echo "Not an x86-64 ELF binary: $binary" >&2; exit 1 ;;
+esac
+[[ -f "$repo/LICENSE" ]] || { echo "Missing $repo/LICENSE" >&2; exit 1; }
+
+if [[ -z "$version" ]]; then
+  version="$(sed -n '/^\[package\]/,/^\[/{s/^version *= *"\(.*\)"/\1/p}' "$desktop/app/Cargo.toml" | head -n1)"
+fi
+[[ "$version" =~ ^[0-9][0-9A-Za-z.+~]*$ ]] || { echo "Invalid version: '$version'" >&2; exit 1; }
+[[ "$release" =~ ^[1-9][0-9]*$ ]] || { echo "Invalid release: '$release'" >&2; exit 1; }
+
+if [[ -z "${SOURCE_DATE_EPOCH:-}" ]]; then
+  SOURCE_DATE_EPOCH="$(git -C "$repo" log -1 --format=%ct 2>/dev/null || echo 315532800)"
+fi
+export SOURCE_DATE_EPOCH
+
+# --- pinned nFPM bootstrap ---------------------------------------------------
+nfpm="${NFPM:-}"
+if [[ -z "$nfpm" ]]; then
+  tools="$desktop/target/packaging-tools/nfpm-$NFPM_VERSION"
+  nfpm="$tools/nfpm"
+  if [[ ! -x "$nfpm" ]]; then
+    mkdir -p "$tools"
+    tarball="$tools/nfpm.tar.gz"
+    curl -fsSL --retry 3 -o "$tarball" \
+      "https://github.com/goreleaser/nfpm/releases/download/v$NFPM_VERSION/nfpm_${NFPM_VERSION}_Linux_x86_64.tar.gz"
+    echo "$NFPM_SHA256  $tarball" | sha256sum -c --quiet -
+    tar -xzf "$tarball" -C "$tools" nfpm
+    rm -f "$tarball"
+  fi
+fi
+"$nfpm" --version >/dev/null
+
+# --- stage and package -------------------------------------------------------
+stage="$(mktemp -d)"
+trap 'rm -rf "$stage"' EXIT
+install -m 0755 "$binary" "$stage/proxmox-desktop"
+strip --strip-unneeded "$stage/proxmox-desktop" 2>/dev/null || true
+
+# nFPM expands environment variables only in some fields, so the template is
+# rendered here instead.
+mtime="$(date -u -d "@$SOURCE_DATE_EPOCH" +%Y-%m-%dT%H:%M:%SZ)"
+sed -e "s|\${PD_VERSION}|$version|g" -e "s|\${PD_RELEASE}|$release|g" \
+    -e "s|\${PD_MTIME}|$mtime|g" -e "s|\${PD_STAGE}|$stage|g" \
+    -e "s|\${PD_ASSETS}|$assets|g" -e "s|\${PD_LICENSE}|$repo/LICENSE|g" \
+    "$assets/nfpm.yaml" > "$stage/nfpm.yaml"
+if grep -v '^ *#' "$stage/nfpm.yaml" | grep -q '\${PD_'; then
+  echo "Unrendered placeholder in nfpm.yaml" >&2; exit 1
+fi
+
+mkdir -p "$out"
+out="$(cd "$out" && pwd)"
+for packager in deb rpm archlinux; do
+  "$nfpm" package --config "$stage/nfpm.yaml" --packager "$packager" --target "$out/"
+done
+
+cd "$out"
+sha256sum proxmox-desktop_"$version"-"$release"_amd64.deb \
+          proxmox-desktop-"$version"-"$release".x86_64.rpm \
+          proxmox-desktop-"$version"-"$release"-x86_64.pkg.tar.zst | tee SHA256SUMS

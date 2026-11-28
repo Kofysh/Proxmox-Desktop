@@ -1,0 +1,106 @@
+# nFPM package definition for Proxmox Desktop (deb, rpm, archlinux).
+# Template rendered by ../linux-packages.sh, which substitutes every ${PD_*}
+# placeholder (nFPM itself expands variables in only a few fields).
+name: proxmox-desktop
+arch: amd64
+platform: linux
+version: ${PD_VERSION}
+version_schema: none
+release: ${PD_RELEASE}
+mtime: "${PD_MTIME}"
+epoch: ""
+section: net
+priority: optional
+maintainer: Proxmox Desktop maintainers <noreply@github.com>
+description: |-
+  Desktop client for Proxmox VE
+  Manage Proxmox VE servers, virtual machines and containers, and open
+  their consoles in the default browser.
+vendor: Proxmox Desktop
+homepage: https://github.com/Kofysh/Proxmox-Desktop
+license: MIT
+
+contents:
+  - src: ${PD_STAGE}/proxmox-desktop
+    dst: /usr/bin/proxmox-desktop
+    file_info: { mode: 0755, mtime: "${PD_MTIME}" }
+  - src: ${PD_ASSETS}/io.github.Kofysh.ProxmoxDesktop.desktop
+    dst: /usr/share/applications/io.github.Kofysh.ProxmoxDesktop.desktop
+    file_info: { mode: 0644, mtime: "${PD_MTIME}" }
+  - src: ${PD_ASSETS}/icons/hicolor/48x48/apps/io.github.Kofysh.ProxmoxDesktop.png
+    dst: /usr/share/icons/hicolor/48x48/apps/io.github.Kofysh.ProxmoxDesktop.png
+    file_info: { mode: 0644, mtime: "${PD_MTIME}" }
+  - src: ${PD_ASSETS}/icons/hicolor/64x64/apps/io.github.Kofysh.ProxmoxDesktop.png
+    dst: /usr/share/icons/hicolor/64x64/apps/io.github.Kofysh.ProxmoxDesktop.png
+    file_info: { mode: 0644, mtime: "${PD_MTIME}" }
+  - src: ${PD_ASSETS}/icons/hicolor/128x128/apps/io.github.Kofysh.ProxmoxDesktop.png
+    dst: /usr/share/icons/hicolor/128x128/apps/io.github.Kofysh.ProxmoxDesktop.png
+    file_info: { mode: 0644, mtime: "${PD_MTIME}" }
+  - src: ${PD_ASSETS}/icons/hicolor/256x256/apps/io.github.Kofysh.ProxmoxDesktop.png
+    dst: /usr/share/icons/hicolor/256x256/apps/io.github.Kofysh.ProxmoxDesktop.png
+    file_info: { mode: 0644, mtime: "${PD_MTIME}" }
+  - src: ${PD_ASSETS}/icons/hicolor/512x512/apps/io.github.Kofysh.ProxmoxDesktop.png
+    dst: /usr/share/icons/hicolor/512x512/apps/io.github.Kofysh.ProxmoxDesktop.png
+    file_info: { mode: 0644, mtime: "${PD_MTIME}" }
+  - src: ${PD_LICENSE}
+    dst: /usr/share/licenses/proxmox-desktop/LICENSE
+    file_info: { mode: 0644, mtime: "${PD_MTIME}" }
+
+# The binary links only glibc/libgcc directly; the GUI stack (OpenGL/EGL,
+# Wayland, X11, xkbcommon) is loaded at runtime with dlopen, and consoles
+# open through xdg-open, so those are declared explicitly.
+overrides:
+  deb:
+    depends:
+      - libc6 (>= 2.35)
+      - libgcc-s1
+      - libgl1
+      - libegl1
+      - libwayland-client0
+      - libwayland-egl1
+      - libx11-6
+      - libx11-xcb1
+      - libxcursor1
+      - libxi6
+      - libxrender1
+      - libxkbcommon0
+      - libxkbcommon-x11-0
+      - xdg-utils
+  rpm:
+    # Soname capabilities resolve on Fedora, RHEL-family and openSUSE alike.
+    depends:
+      - libc.so.6(GLIBC_2.35)(64bit)
+      - libgcc_s.so.1()(64bit)
+      - libGL.so.1()(64bit)
+      - libEGL.so.1()(64bit)
+      - libwayland-client.so.0()(64bit)
+      - libwayland-egl.so.1()(64bit)
+      - libX11.so.6()(64bit)
+      - libX11-xcb.so.1()(64bit)
+      - libXcursor.so.1()(64bit)
+      - libXi.so.6()(64bit)
+      - libXrender.so.1()(64bit)
+      - libxkbcommon.so.0()(64bit)
+      - libxkbcommon-x11.so.0()(64bit)
+      - xdg-utils
+  archlinux:
+    depends:
+      - glibc
+      - gcc-libs
+      - libglvnd
+      - wayland
+      - libx11
+      - libxcursor
+      - libxi
+      - libxrender
+      - libxkbcommon
+      - libxkbcommon-x11
+      - xdg-utils
+
+rpm:
+  group: Applications/System
+  compression: zstd
+deb:
+  compression: xz
+archlinux:
+  packager: Proxmox Desktop maintainers <noreply@github.com>

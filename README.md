@@ -2,7 +2,7 @@
 
 <div align="center">
 
-**A polished native Windows client for Proxmox VE**
+**A desktop client for Proxmox VE**
 
 [![Build](https://github.com/Kofysh/Proxmox-Desktop/actions/workflows/build.yml/badge.svg)](https://github.com/Kofysh/Proxmox-Desktop/actions/workflows/build.yml)
 [![Release](https://github.com/Kofysh/Proxmox-Desktop/actions/workflows/release.yml/badge.svg)](https://github.com/Kofysh/Proxmox-Desktop/actions/workflows/release.yml)
@@ -12,7 +12,30 @@
 
 </div>
 
-## Overview
+## Windows and Linux preview
+
+Proxmox Desktop 0.2.0 brings VM and LXC inventory, power controls and browser consoles to Windows and Linux x86-64. The Cluster view appears when Proxmox confirms cluster membership, including for a single-node cluster. You can explore both layouts from the login screen using demo data.
+
+**[Download the Windows and Linux preview](https://github.com/Kofysh/Proxmox-Desktop/releases/tag/desktop-0.2.0)** · [Installation guide](rust-desktop/README.md)
+
+| Platform | Package |
+| --- | --- |
+| Windows | Portable ZIP |
+| Linux with Flatpak | Flatpak bundle |
+| Debian / Ubuntu | DEB |
+| Fedora / openSUSE | RPM |
+| Arch Linux | Native Arch package |
+| Linux portable | tar.gz |
+
+### Inventory
+
+![Proxmox Desktop inventory with VM and LXC filters, node counts and controls for the selected VM](Screenshots/desktop-0.2.0/inventory.png)
+
+| Sign in or explore a demo | Standalone host |
+| --- | --- |
+| [![Sign-in screen with password and API token options](Screenshots/desktop-0.2.0/connexion.png)](Screenshots/desktop-0.2.0/connexion.png) | [![Standalone host dashboard showing its VMs and containers](Screenshots/desktop-0.2.0/standalone.png)](Screenshots/desktop-0.2.0/standalone.png) |
+
+## Windows WinUI edition
 
 **Proxmox Desktop** is a native WinUI 3 application for managing Proxmox VE infrastructure from a clean, focused Windows interface. It brings the most common administration tasks together in one dashboard for virtual machines, LXC containers, nodes, storage, tasks and consoles.
 

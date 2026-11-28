@@ -1,0 +1,59 @@
+name: Proxmox Desktop packages
+
+on:
+  workflow_dispatch:
+  push:
+    paths:
+      - 'rust-desktop/**'
+      - '.github/workflows/rust-desktop.yml'
+  pull_request:
+    paths:
+      - 'rust-desktop/**'
+      - '.github/workflows/rust-desktop.yml'
+
+permissions:
+  contents: read
+
+jobs:
+  package:
+    strategy:
+      matrix:
+        include:
+          - os: ubuntu-22.04
+            platform: linux-x64
+            binary: proxmox-desktop
+          - os: windows-2022
+            platform: windows-x64
+            binary: proxmox-desktop.exe
+    runs-on: ${{ matrix.os }}
+    defaults:
+      run:
+        working-directory: rust-desktop
+    steps:
+      - uses: actions/checkout@v5
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - name: Select stable Rust
+        run: rustup update stable
+      - name: Install Linux build and packaging tools
+        if: runner.os == 'Linux'
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y flatpak libwayland-dev libxkbcommon-dev libx11-dev
+      - name: Test
+        run: cargo +stable test --workspace --locked
+      - name: Build
+        run: cargo +stable build --release --locked
+      - name: Package
+        run: python installer/package.py ${{ matrix.platform }} target/release/${{ matrix.binary }} target/packages
+      - name: Build Linux installation packages
+        if: runner.os == 'Linux'
+        run: |
+          bash installer/linux-packages.sh target/release/proxmox-desktop target/packages
+          bash installer/flatpak.sh target/release/proxmox-desktop target/packages
+      - uses: actions/upload-artifact@v5
+        with:
+          name: proxmox-desktop-${{ matrix.platform }}
+          path: rust-desktop/target/packages/*
+          if-no-files-found: error

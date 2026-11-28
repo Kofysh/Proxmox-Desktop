@@ -1,0 +1,584 @@
+//! Blocking client for the Proxmox VE JSON API.
+
+use std::{fmt, time::Duration};
+
+use percent_encoding::{AsciiSet, NON_ALPHANUMERIC, utf8_percent_encode};
+use reqwest::{
+    Method, StatusCode, Url,
+    blocking::{Client as HttpClient, RequestBuilder, Response},
+    header::{ACCEPT, AUTHORIZATION, COOKIE, HeaderValue},
+    redirect::Policy,
+};
+use serde::{Deserialize, de::DeserializeOwned};
+
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct Inventory {
+    pub topology: Topology,
+    pub nodes: Vec<Node>,
+    pub machines: Vec<Machine>,
+}
+
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub enum Topology {
+    Standalone,
+    Cluster { name: String, quorate: bool },
+    Unknown,
+}
+
+#[derive(Debug, Clone, PartialEq, Eq, Deserialize)]
+pub struct Node {
+    #[serde(rename = "node")]
+    pub name: String,
+    pub status: String,
+}
+
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct Machine {
+    pub id: u64,
+    pub node: String,
+    pub kind: MachineKind,
+    pub name: String,
+    pub status: String,
+}
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Deserialize)]
+#[serde(rename_all = "lowercase")]
+pub enum MachineKind {
+    Qemu,
+    Lxc,
+}
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum PowerAction {
+    Start,
+    Shutdown,
+    Reboot,
+}
+
+#[derive(Debug, Clone, PartialEq, Eq, Deserialize)]
+pub struct TaskStatus {
+    pub status: String,
+    #[serde(rename = "exitstatus")]
+    pub exit_status: Option<String>,
+}
+
+#[derive(Debug)]
+pub enum Error {
+    InvalidBase,
+    InvalidCredentials,
+    SecondFactorRequired,
+    InvalidNode,
+    InvalidTaskId,
+    Transport(reqwest::Error),
+    Http(StatusCode),
+    InvalidResponse,
+}
+
+impl fmt::Display for Error {
+    fn fmt(&self, formatter: &mut fmt::Formatter<'_>) -> fmt::Result {
+        match self {
+            Self::InvalidBase => formatter.write_str("Expected an HTTPS Proxmox URL"),
+            Self::InvalidCredentials => formatter.write_str("Invalid Proxmox credentials"),
+            Self::SecondFactorRequired => formatter.write_str("Proxmox requires a second factor"),
+            Self::InvalidNode => formatter.write_str("Invalid Proxmox node name"),
+            Self::InvalidTaskId => formatter.write_str("Invalid Proxmox task ID"),
+            Self::Transport(error) => write!(formatter, "Proxmox request failed: {error}"),
+            Self::Http(status) => write!(formatter, "Proxmox returned HTTP {status}"),
+            Self::InvalidResponse => formatter.write_str("Invalid Proxmox API response"),
+        }
+    }
+}
+
+impl std::error::Error for Error {}
+
+#[derive(Clone)]
+pub struct Client {
+    http: HttpClient,
+    base: Url,
+    auth: Auth,
+}
+
+#[derive(Clone)]
+enum Auth {
+    Ticket {
+        cookie: HeaderValue,
+        csrf: HeaderValue,
+    },
+    Token(HeaderValue),
+}
+
+impl Client {
+    /// Signs in with a realm-qualified name such as `user@pam`.
+    /// The base URL includes HTTPS and the port if it differs from 443.
+    pub fn login(base: &str, username: &str, password: &str) -> Result<Self, Error> {
+        let (user, realm) = username
+            .trim()
+            .split_once('@')
+            .ok_or(Error::InvalidCredentials)?;
+        if user.is_empty() || realm.is_empty() || realm.contains('@') || password.is_empty() {
+            return Err(Error::InvalidCredentials);
+        }
+
+        let (http, base) = transport(base)?;
+        let ticket: Ticket = read(
+            http.post(endpoint(&base, &["access", "ticket"]))
+                .header(ACCEPT, "application/json")
+                .form(&[("username", username.trim()), ("password", password)]),
+        )?;
+        if ticket.ticket.starts_with("PVE:!tfa!") {
+            return Err(Error::SecondFactorRequired);
+        }
+        let csrf = ticket.csrf.filter(|value| !value.is_empty());
+        if !ticket.ticket.starts_with("PVE:") || ticket.ticket.contains(';') {
+            return Err(Error::InvalidResponse);
+        }
+        let csrf = csrf.ok_or(Error::InvalidResponse)?;
+
+        Ok(Self {
+            http,
+            base,
+            auth: Auth::Ticket {
+                cookie: sensitive_header(&format!("PVEAuthCookie={}", ticket.ticket))
+                    .map_err(|_| Error::InvalidResponse)?,
+                csrf: sensitive_header(&csrf).map_err(|_| Error::InvalidResponse)?,
+            },
+        })
+    }
+
+    /// Authenticates with a token ID of the form `user@realm!tokenid`.
+    pub fn token(base: &str, token_id: &str, secret: &str) -> Result<Self, Error> {
+        let (user, suffix) = token_id.split_once('@').ok_or(Error::InvalidCredentials)?;
+        let (realm, token) = suffix.split_once('!').ok_or(Error::InvalidCredentials)?;
+        if [user, realm, token, secret].iter().any(|part| {
+            part.is_empty()
+                || part.bytes().any(|byte| {
+                    !byte.is_ascii_graphic() || matches!(byte, b'@' | b'!' | b'=' | b',' | b';')
+                })
+        }) {
+            return Err(Error::InvalidCredentials);
+        }
+
+        let (http, base) = transport(base)?;
+        let client = Self {
+            http,
+            base,
+            auth: Auth::Token(sensitive_header(&format!(
+                "PVEAPIToken={token_id}={secret}"
+            ))?),
+        };
+        let _: Vec<Node> = read(client.request(Method::GET, &["nodes"]))?;
+        Ok(client)
+    }
+
+    pub fn inventory(&self) -> Result<Inventory, Error> {
+        let mut nodes: Vec<Node> = read(self.request(Method::GET, &["nodes"]))?;
+        nodes.sort_by(|left, right| left.name.cmp(&right.name));
+
+        // Cluster resources include guests on offline nodes and respect guest ACLs.
+        let resources: Vec<Guest> = read(
+            self.request(Method::GET, &["cluster", "resources"])
+                .query(&[("type", "vm")]),
+        )?;
+        let mut machines: Vec<Machine> = resources.into_iter().map(Machine::from).collect();
+        machines.sort_by(|left, right| (&left.node, left.id).cmp(&(&right.node, right.id)));
+
+        // Cluster status requires a separate audit permission.
+        let topology =
+            read::<Vec<ClusterStatus>>(self.request(Method::GET, &["cluster", "status"]))
+                .map(|entries| topology(&entries))
+                .unwrap_or(Topology::Unknown);
+
+        Ok(Inventory {
+            topology,
+            nodes,
+            machines,
+        })
+    }
+
+    /// Submits one power action and returns the server's task UPID.
+    pub fn action(
+        &self,
+        node: &str,
+        kind: MachineKind,
+        id: u64,
+        action: PowerAction,
+    ) -> Result<String, Error> {
+        validate_node(node)?;
+
+        let kind = match kind {
+            MachineKind::Qemu => "qemu",
+            MachineKind::Lxc => "lxc",
+        };
+        let action = match action {
+            PowerAction::Start => "start",
+            PowerAction::Shutdown => "shutdown",
+            PowerAction::Reboot => "reboot",
+        };
+        read(self.request(
+            Method::POST,
+            &["nodes", node, kind, &id.to_string(), "status", action],
+        ))
+    }
+
+    pub fn task_status(&self, node: &str, upid: &str) -> Result<TaskStatus, Error> {
+        validate_node(node)?;
+        if matches!(upid, "" | "." | "..") {
+            return Err(Error::InvalidTaskId);
+        }
+        read(self.request(Method::GET, &["nodes", node, "tasks", upid, "status"]))
+    }
+
+    fn request(&self, method: Method, path: &[&str]) -> RequestBuilder {
+        let include_csrf = method == Method::POST;
+        let request = self
+            .http
+            .request(method, endpoint(&self.base, path))
+            .header(ACCEPT, "application/json");
+        match &self.auth {
+            Auth::Ticket { cookie, csrf } => {
+                let request = request.header(COOKIE, cookie.clone());
+                if include_csrf {
+                    return request.header("csrfpreventiontoken", csrf.clone());
+                }
+                request
+            }
+            Auth::Token(value) => request.header(AUTHORIZATION, value.clone()),
+        }
+    }
+}
+
+fn validate_node(node: &str) -> Result<(), Error> {
+    if matches!(node, "" | "." | "..")
+        || !node
+            .bytes()
+            .all(|byte| byte.is_ascii_alphanumeric() || matches!(byte, b'-' | b'_' | b'.'))
+    {
+        return Err(Error::InvalidNode);
+    }
+    Ok(())
+}
+
+fn transport(base: &str) -> Result<(HttpClient, Url), Error> {
+    let base = api_base(base)?;
+    let http = HttpClient::builder()
+        .https_only(true)
+        .redirect(Policy::none())
+        .retry(reqwest::retry::never())
+        .timeout(Duration::from_secs(20))
+        .build()
+        .map_err(|error| Error::Transport(error.without_url()))?;
+    Ok((http, base))
+}
+
+fn api_base(base: &str) -> Result<Url, Error> {
+    let mut url = Url::parse(base).map_err(|_| Error::InvalidBase)?;
+    if url.scheme() != "https"
+        || url.host().is_none()
+        || !url.username().is_empty()
+        || url.password().is_some()
+        || url.query().is_some()
+        || url.fragment().is_some()
+    {
+        return Err(Error::InvalidBase);
+    }
+    let path = url.path().trim_end_matches('/');
+    if path.ends_with("/api2/json") {
+        let path = path.to_owned();
+        url.set_path(&path);
+    } else {
+        url.set_path(&format!("{path}/api2/json"));
+    }
+    Ok(url)
+}
+
+fn endpoint(base: &Url, segments: &[&str]) -> Url {
+    const PATH_SEGMENT: &AsciiSet = &NON_ALPHANUMERIC
+        .remove(b'-')
+        .remove(b'_')
+        .remove(b'.')
+        .remove(b'~');
+
+    let mut path = base.path().to_owned();
+    for segment in segments {
+        path.push('/');
+        path.extend(utf8_percent_encode(segment, PATH_SEGMENT));
+    }
+    let mut url = base.clone();
+    url.set_path(&path);
+    url
+}
+
+fn sensitive_header(value: &str) -> Result<HeaderValue, Error> {
+    let mut header = HeaderValue::from_str(value).map_err(|_| Error::InvalidCredentials)?;
+    header.set_sensitive(true);
+    Ok(header)
+}
+
+fn read<T: DeserializeOwned>(request: RequestBuilder) -> Result<T, Error> {
+    let response = request
+        .send()
+        .map_err(|error| Error::Transport(error.without_url()))?;
+    decode(response)
+}
+
+fn decode<T: DeserializeOwned>(response: Response) -> Result<T, Error> {
+    if !response.status().is_success() {
+        return Err(Error::Http(response.status()));
+    }
+    response
+        .json::<Envelope<T>>()
+        .map(|envelope| envelope.data)
+        .map_err(|error| {
+            if error.is_decode() {
+                Error::InvalidResponse
+            } else {
+                Error::Transport(error.without_url())
+            }
+        })
+}
+
+#[derive(Deserialize)]
+struct Envelope<T> {
+    data: T,
+}
+
+#[derive(Deserialize)]
+struct Ticket {
+    ticket: String,
+    #[serde(rename = "CSRFPreventionToken")]
+    csrf: Option<String>,
+}
+
+#[derive(Deserialize)]
+struct Guest {
+    vmid: u64,
+    node: String,
+    #[serde(rename = "type")]
+    kind: MachineKind,
+    name: Option<String>,
+    status: Option<String>,
+}
+
+impl From<Guest> for Machine {
+    fn from(guest: Guest) -> Self {
+        Self {
+            id: guest.vmid,
+            node: guest.node,
+            kind: guest.kind,
+            name: guest
+                .name
+                .filter(|name| !name.is_empty())
+                .unwrap_or_else(|| guest.vmid.to_string()),
+            status: guest.status.unwrap_or_else(|| "unknown".into()),
+        }
+    }
+}
+
+#[derive(Deserialize)]
+struct ClusterStatus {
+    #[serde(rename = "type")]
+    kind: String,
+    name: Option<String>,
+    quorate: Option<ApiBool>,
+    nodeid: Option<u64>,
+}
+
+#[derive(Deserialize)]
+#[serde(untagged)]
+enum ApiBool {
+    Bool(bool),
+    Number(u8),
+}
+
+fn topology(entries: &[ClusterStatus]) -> Topology {
+    if let Some(cluster) = entries.iter().find(|entry| entry.kind == "cluster") {
+        let Some(name) = cluster.name.as_ref().filter(|name| !name.is_empty()) else {
+            return Topology::Unknown;
+        };
+        let quorate = match cluster.quorate {
+            Some(ApiBool::Bool(value)) => value,
+            Some(ApiBool::Number(0)) => false,
+            Some(ApiBool::Number(1)) => true,
+            _ => return Topology::Unknown,
+        };
+        return Topology::Cluster {
+            name: name.clone(),
+            quorate,
+        };
+    }
+    // Proxmox synthesizes nodeid 0 for the local node when no cluster is configured.
+    if matches!(entries, [node] if node.kind == "node" && node.nodeid == Some(0)) {
+        Topology::Standalone
+    } else {
+        Topology::Unknown
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    fn parse_topology(json: &str) -> Topology {
+        let envelope: Envelope<Vec<ClusterStatus>> = serde_json::from_str(json).unwrap();
+        topology(&envelope.data)
+    }
+
+    #[test]
+    fn configured_single_node_cluster_remains_a_cluster() {
+        assert_eq!(
+            parse_topology(
+                r#"{"data":[{"type":"cluster","name":"lab","nodes":1,"quorate":0},
+                   {"type":"node","nodeid":1,"name":"host-a"}]}"#
+            ),
+            Topology::Cluster {
+                name: "lab".into(),
+                quorate: false,
+            }
+        );
+        assert_eq!(
+            parse_topology(r#"{"data":[{"type":"cluster","name":"lab","quorate":true}]}"#),
+            Topology::Cluster {
+                name: "lab".into(),
+                quorate: true,
+            }
+        );
+    }
+
+    #[test]
+    fn distinguishes_standalone_from_incomplete_topology() {
+        assert_eq!(
+            parse_topology(r#"{"data":[{"type":"node","nodeid":0,"local":1,"name":"host-a"}]}"#),
+            Topology::Standalone
+        );
+        for json in [
+            r#"{"data":[]}"#,
+            r#"{"data":[{"type":"node","nodeid":1,"name":"host-a"}]}"#,
+            r#"{"data":[{"type":"cluster","name":"lab","quorate":2}]}"#,
+            r#"{"data":[{"type":"cluster","name":"lab"},{"type":"node","nodeid":0}]}"#,
+        ] {
+            assert_eq!(parse_topology(json), Topology::Unknown);
+        }
+    }
+
+    #[test]
+    fn parses_qemu_and_lxc_with_optional_guest_metadata() {
+        let envelope: Envelope<Vec<Guest>> = serde_json::from_str(
+            r#"{"data":[{"vmid":100,"node":"host-a","type":"qemu","name":"debian","status":"running"},
+                 {"vmid":101,"node":"host-b","type":"lxc"}]}"#,
+        )
+        .unwrap();
+        let machines: Vec<_> = envelope.data.into_iter().map(Machine::from).collect();
+        assert_eq!(
+            machines,
+            [
+                Machine {
+                    id: 100,
+                    node: "host-a".into(),
+                    kind: MachineKind::Qemu,
+                    name: "debian".into(),
+                    status: "running".into(),
+                },
+                Machine {
+                    id: 101,
+                    node: "host-b".into(),
+                    kind: MachineKind::Lxc,
+                    name: "101".into(),
+                    status: "unknown".into(),
+                }
+            ]
+        );
+    }
+
+    #[test]
+    fn validates_and_normalizes_base_urls() {
+        for input in [
+            "http://host.invalid:8006",
+            "https://example:example@host.invalid",
+            "https://host.invalid/?next=elsewhere",
+            "https://host.invalid/#fragment",
+        ] {
+            assert!(matches!(api_base(input), Err(Error::InvalidBase)));
+        }
+        for input in [
+            "https://host.invalid:8006/pve/",
+            "https://host.invalid:8006/pve/api2/json/",
+        ] {
+            let url = endpoint(&api_base(input).unwrap(), &["nodes", "host-a"]);
+            assert_eq!(
+                url.as_str(),
+                "https://host.invalid:8006/pve/api2/json/nodes/host-a"
+            );
+        }
+    }
+
+    #[test]
+    fn encodes_task_id_as_one_path_segment() {
+        let base = api_base("https://host.invalid:8006").unwrap();
+        let url = endpoint(
+            &base,
+            &[
+                "nodes",
+                "host-a",
+                "tasks",
+                "UPID:host-a:user@pam!token:/%?#",
+                "status",
+            ],
+        );
+        assert_eq!(
+            url.as_str(),
+            "https://host.invalid:8006/api2/json/nodes/host-a/tasks/UPID%3Ahost-a%3Auser%40pam%21token%3A%2F%25%3F%23/status"
+        );
+    }
+
+    #[test]
+    fn parses_running_and_stopped_tasks() {
+        for (json, status, exit_status) in [
+            (r#"{"data":{"status":"running"}}"#, "running", None),
+            (
+                r#"{"data":{"status":"stopped","exitstatus":"OK"}}"#,
+                "stopped",
+                Some("OK"),
+            ),
+        ] {
+            let envelope: Envelope<TaskStatus> = serde_json::from_str(json).unwrap();
+            assert_eq!(envelope.data.status, status);
+            assert_eq!(envelope.data.exit_status.as_deref(), exit_status);
+        }
+    }
+
+    #[test]
+    fn ticket_headers_are_sensitive_and_csrf_is_only_sent_for_post() {
+        let (http, base) = transport("https://host.invalid").unwrap();
+        let client = Client {
+            http,
+            base,
+            auth: Auth::Ticket {
+                cookie: sensitive_header("PVEAuthCookie=fixture").unwrap(),
+                csrf: sensitive_header("fixture").unwrap(),
+            },
+        };
+        let read_request = client.request(Method::GET, &["nodes"]).build().unwrap();
+        assert!(read_request.headers()[COOKIE].is_sensitive());
+        assert!(!read_request.headers().contains_key("csrfpreventiontoken"));
+        let write_request = client.request(Method::POST, &["nodes"]).build().unwrap();
+        assert!(write_request.headers()["csrfpreventiontoken"].is_sensitive());
+        assert!(matches!(
+            client.action("../host", MachineKind::Qemu, 100, PowerAction::Start),
+            Err(Error::InvalidNode)
+        ));
+    }
+
+    #[test]
+    fn api_token_header_is_sensitive_and_needs_no_csrf() {
+        let (http, base) = transport("https://host.invalid").unwrap();
+        let client = Client {
+            http,
+            base,
+            auth: Auth::Token(sensitive_header("PVEAPIToken=fixture@pam!fixture=fixture").unwrap()),
+        };
+        let request = client.request(Method::POST, &["nodes"]).build().unwrap();
+        assert!(request.headers()[AUTHORIZATION].is_sensitive());
+        assert!(!request.headers().contains_key(COOKIE));
+        assert!(!request.headers().contains_key("csrfpreventiontoken"));
+    }
+}

@@ -1,0 +1,12 @@
+[Desktop Entry]
+Type=Application
+Name=Proxmox Desktop
+GenericName=Proxmox VE Client
+Comment=Manage Proxmox VE servers, virtual machines and containers
+Exec=proxmox-desktop
+Icon=io.github.Kofysh.ProxmoxDesktop
+Terminal=false
+Categories=Network;RemoteAccess;
+Keywords=Proxmox;PVE;Virtualization;VM;LXC;Container;
+StartupNotify=true
+StartupWMClass=io.github.Kofysh.ProxmoxDesktop

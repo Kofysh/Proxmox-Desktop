@@ -1,0 +1,10 @@
+[package]
+name = "proxmox-desktop"
+version = "0.2.0"
+edition = "2024"
+
+[dependencies]
+eframe = { version = "0.34", default-features = false, features = ["accesskit", "default_fonts", "glow", "x11", "wayland"] }
+pve = { path = "../crates/pve" }
+desktop_platform = { package = "desktop-platform", path = "../crates/desktop-platform" }
+url = "2"

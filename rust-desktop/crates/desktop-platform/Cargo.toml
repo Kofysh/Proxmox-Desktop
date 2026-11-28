@@ -1,0 +1,10 @@
+[package]
+name = "desktop-platform"
+version = "0.1.0"
+edition = "2024"
+
+[dependencies]
+url = "2.5"
+
+[target.'cfg(windows)'.dependencies]
+windows-sys = { version = "0.61", features = ["Win32_UI_Shell", "Win32_UI_WindowsAndMessaging"] }
