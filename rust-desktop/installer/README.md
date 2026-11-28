@@ -7,7 +7,7 @@ cargo build --release --target x86_64-pc-windows-msvc --bin proxmox-desktop
 ISCC.exe installer\ProxmoxDesktopRust.iss
 ```
 
-The installer is written to `target\installer` as `proxmox-desktop-0.2.0-setup-win-x64.exe`. The script defaults to AppVersion 0.2.0, the same version as the `proxmox-desktop` package. Pass `/DAppVersion=...` to override that version or `/DBinaryDir=...` if the executable is in a different directory. Earlier portable builds are version 0.1.0.
+The installer is written to `target\installer` as `proxmox-desktop-0.3.0-setup-win-x64.exe`. The script defaults to AppVersion 0.3.0, the same version as the `proxmox-desktop` package. Pass `/DAppVersion=...` to override that version or `/DBinaryDir=...` if the executable is in a different directory.
 
 The displayed product name is Proxmox Desktop, and the installed executable is `proxmox-desktop.exe`. The script keeps AppId `{BD582587-4B09-4FBF-AC90-09E8F05F293C}` and `UsePreviousAppDir=yes`, so an upgrade replaces the previous installation in the directory already recorded for that id. New installations use `%LOCALAPPDATA%\Programs\ProxmoxDesktop`. That folder is distinct from the WinUI installer's `%LOCALAPPDATA%\Programs\Proxmox Desktop`. On upgrade, the script removes the previous `proxmox-desktop-rs.exe` and the Start menu shortcut named `Proxmox Desktop (Rust)`. Setup uses the current user's profile and runs without elevation.
 

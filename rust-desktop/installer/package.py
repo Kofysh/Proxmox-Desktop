@@ -18,6 +18,7 @@ def main():
         version = tomllib.load(manifest)["package"]["version"]
 
     files = [args.binary, desktop / "README.md", desktop.parent / "LICENSE"]
+    files.extend(sorted((desktop / "app/fonts").glob("*-OFL.txt")))
     for path in files:
         if not path.is_file():
             parser.error(f"Missing file: {path}")

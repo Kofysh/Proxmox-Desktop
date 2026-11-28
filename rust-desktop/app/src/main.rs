@@ -346,13 +346,15 @@ impl eframe::App for Desktop {
             ui.ctx()
                 .request_repaint_after(std::time::Duration::from_millis(250));
         }
-        egui::CentralPanel::default().show_inside(ui, |ui| {
-            if self.inventory.is_some() {
-                self.workspace(ui);
-            } else {
-                self.connection(ui);
-            }
-        });
+        egui::CentralPanel::default()
+            .frame(egui::Frame::NONE.fill(ui.visuals().panel_fill))
+            .show_inside(ui, |ui| {
+                if self.inventory.is_some() {
+                    self.workspace(ui);
+                } else {
+                    self.connection(ui);
+                }
+            });
         self.power_dialog(ui.ctx());
     }
 }

@@ -15,6 +15,7 @@ trap 'rm -rf -- "$stage"' EXIT
 build="$stage/build"
 install -Dm755 "$1" "$build/files/bin/proxmox-desktop"
 install -Dm644 "$installer/../../LICENSE" "$build/files/share/licenses/$app/LICENSE"
+install -m644 "$installer"/../app/fonts/*-OFL.txt "$build/files/share/licenses/$app/"
 install -Dm644 "$installer/linux/$app.desktop" "$build/files/share/applications/$app.desktop"
 install -Dm644 "$installer/linux/icons/hicolor/256x256/apps/$app.png" "$build/files/share/icons/hicolor/256x256/apps/$app.png"
 cat > "$build/metadata" <<META

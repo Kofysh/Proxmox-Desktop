@@ -46,6 +46,13 @@ contents:
     dst: /usr/share/licenses/proxmox-desktop/LICENSE
     file_info: { mode: 0644, mtime: "${PD_MTIME}" }
 
+  - src: ${PD_STAGE}/dmsans-OFL.txt
+    dst: /usr/share/licenses/proxmox-desktop/dmsans-OFL.txt
+    file_info: { mode: 0644, mtime: "${PD_MTIME}" }
+  - src: ${PD_STAGE}/bricolagegrotesque-OFL.txt
+    dst: /usr/share/licenses/proxmox-desktop/bricolagegrotesque-OFL.txt
+    file_info: { mode: 0644, mtime: "${PD_MTIME}" }
+
 # The binary links only glibc/libgcc directly; the GUI stack (OpenGL/EGL,
 # Wayland, X11, xkbcommon) is loaded at runtime with dlopen, and consoles
 # open through xdg-open, so those are declared explicitly.

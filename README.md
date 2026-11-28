@@ -14,9 +14,9 @@
 
 ## Windows and Linux preview
 
-Proxmox Desktop 0.2.0 brings VM and LXC inventory, power controls and browser consoles to Windows and Linux x86-64. The Cluster view appears when Proxmox confirms cluster membership, including for a single-node cluster. You can explore both layouts from the login screen using demo data.
+Proxmox Desktop 0.3.0 includes a redesigned workspace for Windows and Linux x86-64. Select a VM or LXC container to open its console or power controls. Use the host list to see where guests run, or the cluster topology to check membership and quorum. The Cluster view appears when Proxmox confirms cluster membership, including for a single-node cluster. You can explore both layouts from the login screen using demo data.
 
-**[Download the Windows and Linux preview](https://github.com/Kofysh/Proxmox-Desktop/releases/tag/desktop-0.2.0)** · [Installation guide](rust-desktop/README.md)
+**[Download the Windows and Linux preview](https://github.com/Kofysh/Proxmox-Desktop/releases/tag/desktop-0.3.0)** · [Installation guide](rust-desktop/README.md)
 
 | Platform | Package |
 | --- | --- |
@@ -29,11 +29,11 @@ Proxmox Desktop 0.2.0 brings VM and LXC inventory, power controls and browser co
 
 ### Inventory
 
-![Proxmox Desktop inventory with VM and LXC filters, node counts and controls for the selected VM](Screenshots/desktop-0.2.0/inventory.png)
+![Proxmox Desktop inventory with VM and LXC filters, node counts and controls for the selected VM](Screenshots/desktop-0.3.0/inventory.png)
 
-| Sign in or explore a demo | Standalone host |
-| --- | --- |
-| [![Sign-in screen with password and API token options](Screenshots/desktop-0.2.0/connexion.png)](Screenshots/desktop-0.2.0/connexion.png) | [![Standalone host dashboard showing its VMs and containers](Screenshots/desktop-0.2.0/standalone.png)](Screenshots/desktop-0.2.0/standalone.png) |
+| Sign in | Cluster topology | Standalone host |
+| --- | --- | --- |
+| [![Sign in with a password or an API token](Screenshots/desktop-0.3.0/connexion.png)](Screenshots/desktop-0.3.0/connexion.png) | [![Cluster membership and quorum](Screenshots/desktop-0.3.0/cluster.png)](Screenshots/desktop-0.3.0/cluster.png) | [![Standalone host with its guest list](Screenshots/desktop-0.3.0/standalone.png)](Screenshots/desktop-0.3.0/standalone.png) |
 
 ## Windows WinUI edition
 

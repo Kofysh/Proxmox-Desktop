@@ -1,7 +1,7 @@
 #define AppName "Proxmox Desktop"
 #define AppExe "proxmox-desktop.exe"
 #ifndef AppVersion
-  #define AppVersion "0.2.0"
+  #define AppVersion "0.3.0"
 #endif
 #ifndef BinaryDir
   #define BinaryDir "..\target\x86_64-pc-windows-msvc\release"
@@ -31,6 +31,8 @@ Type: files; Name: "{userprograms}\Proxmox Desktop (Rust).lnk"
 
 [Files]
 Source: "{#BinaryDir}\{#AppExe}"; DestDir: "{app}"; Flags: ignoreversion
+
+Source: "..\app\fonts\*-OFL.txt"; DestDir: "{app}\licenses"; Flags: ignoreversion
 
 [Icons]
 Name: "{userprograms}\{#AppName}"; Filename: "{app}\{#AppExe}"; WorkingDir: "{app}"

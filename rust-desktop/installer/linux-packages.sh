@@ -79,6 +79,7 @@ fi
 stage="$(mktemp -d)"
 trap 'rm -rf "$stage"' EXIT
 install -m 0755 "$binary" "$stage/proxmox-desktop"
+install -m 0644 "$desktop"/app/fonts/*-OFL.txt "$stage/"
 strip --strip-unneeded "$stage/proxmox-desktop" 2>/dev/null || true
 
 # nFPM expands environment variables only in some fields, so the template is

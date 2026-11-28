@@ -1,0 +1,275 @@
+use super::*;
+use egui::{Align2, Pos2, Rect, Shape, Stroke, pos2, vec2};
+
+/// Three exploded rack units, drawn in a shared isometric projection so the print scales
+/// with the sign-in panel on different monitor densities.
+fn rack_print(ui: &mut Ui, rect: Rect) {
+    let painter = ui.painter_at(rect);
+    let ink = Color32::from_rgb(47, 36, 26);
+    let shadow = Color32::from_rgb(92, 58, 37);
+    let copper = Color32::from_rgb(232, 116, 61);
+    let lit = Color32::from_rgb(255, 179, 114);
+    let hairline = Color32::from_rgb(219, 111, 59);
+    painter.rect_filled(rect, 18, CORAL);
+
+    let inset = (rect.width() * 0.072).clamp(18.0, 44.0);
+    let corner = rect.left_top() + vec2(inset, inset);
+    brand_mark(&painter, corner, ink);
+
+    let center = pos2(rect.center().x, rect.top() + rect.height() * 0.43);
+    let scale = (rect.width() / 382.0).min(rect.height() / 510.0);
+    let project = |x: f32, y: f32, z: f32| center + vec2(x - y, (x + y) * 0.48 - z) * scale;
+    let line = |a: Pos2, b: Pos2, width: f32, color| {
+        painter.line_segment([a, b], Stroke::new(width * scale, color));
+    };
+    let face = |points: [Pos2; 4], fill| {
+        painter.add(Shape::convex_polygon(
+            points.to_vec(),
+            fill,
+            Stroke::new(1.4 * scale, ink),
+        ));
+    };
+
+    // Ground-plane grid and registration marks use the same vanishing axes as the racks.
+    for n in -4..=4 {
+        let offset = n as f32 * 28.0;
+        line(
+            project(offset, -112.0, -64.0),
+            project(offset, 112.0, -64.0),
+            0.6,
+            hairline,
+        );
+        line(
+            project(-112.0, offset, -64.0),
+            project(112.0, offset, -64.0),
+            0.6,
+            hairline,
+        );
+    }
+    let side = 64.0;
+    for (x, y) in [(-side, -side), (-side, side), (side, -side), (side, side)] {
+        for z in (-62..75).step_by(7) {
+            line(
+                project(x, y, z as f32),
+                project(x, y, z as f32 + 2.0),
+                1.0,
+                shadow,
+            );
+        }
+    }
+
+    for z in [-40.0_f32, 6.0, 52.0] {
+        let p = |x, y, h: f32| project(x, y, z + h);
+        let thickness = 14.0;
+        let (back, right, front, left) = (
+            p(-side, -side, 0.0),
+            p(side, -side, 0.0),
+            p(side, side, 0.0),
+            p(-side, side, 0.0),
+        );
+        face(
+            [
+                left,
+                front,
+                p(side, side, -thickness),
+                p(-side, side, -thickness),
+            ],
+            ink,
+        );
+        face(
+            [
+                front,
+                right,
+                p(side, -side, -thickness),
+                p(side, side, -thickness),
+            ],
+            shadow,
+        );
+        face([back, right, front, left], lit);
+        // Inset vent panel, drive bays and activity LEDs on each chassis.
+        face(
+            [
+                p(-43.0, -40.0, 0.0),
+                p(27.0, -40.0, 0.0),
+                p(27.0, 34.0, 0.0),
+                p(-43.0, 34.0, 0.0),
+            ],
+            copper,
+        );
+        for x in (-36..26).step_by(7) {
+            line(p(x as f32, -33.0, 0.0), p(x as f32, 27.0, 0.0), 1.4, ink);
+        }
+        for x in [-51.0, -23.0, 5.0] {
+            line(p(x, side, -6.0), p(x + 20.0, side, -6.0), 2.0, lit);
+        }
+        for y in (-48..50).step_by(9) {
+            line(
+                p(side, y as f32, -4.0),
+                p(side, y as f32, -10.0),
+                1.4,
+                copper,
+            );
+        }
+        painter.circle_filled(p(52.0, side, -7.0), 1.7 * scale, lit);
+        for x in [-53.0, 53.0] {
+            for y in [-52.0, 52.0] {
+                painter.circle_filled(p(x, y, 0.0), 1.5 * scale, ink);
+            }
+        }
+    }
+    let right = rect.right() - inset;
+    let top = rect.top() + inset + 9.0;
+    painter.line_segment(
+        [pos2(right - 7.0, top), pos2(right + 7.0, top)],
+        Stroke::new(1.0_f32, ink),
+    );
+    painter.line_segment(
+        [pos2(right, top - 7.0), pos2(right, top + 7.0)],
+        Stroke::new(1.0_f32, ink),
+    );
+
+    let font_size = (rect.width() * 0.132)
+        .clamp(40.0, 76.0)
+        .min(rect.height() * 0.12);
+    let wordmark = display("Proxmox\nDesktop", font_size)
+        .color(ink)
+        .line_height(Some(font_size * 0.96));
+    let galley = egui::WidgetText::from(wordmark).into_galley(
+        ui,
+        Some(egui::TextWrapMode::Extend),
+        rect.width() - inset * 2.0,
+        egui::FontSelection::Default,
+    );
+    let bounds =
+        Align2::LEFT_BOTTOM.anchor_size(rect.left_bottom() + vec2(inset, -inset), galley.size());
+    painter.galley(bounds.min, galley, ink);
+}
+
+impl Desktop {
+    pub(crate) fn connection(&mut self, ui: &mut Ui) {
+        let wide = ui.available_width() >= 790.0;
+        egui::Frame::new()
+            .inner_margin(if wide { 20 } else { 16 })
+            .show(ui, |ui| {
+                let width = ui.available_width();
+                let height = ui.available_height();
+                ui.horizontal_top(|ui| {
+                    ui.spacing_mut().item_spacing.x = 0.0;
+                    let form_area = if wide {
+                        let poster_width = width * 0.46;
+                        let (rect, _) = ui
+                            .allocate_exact_size(vec2(poster_width, height), egui::Sense::hover());
+                        rack_print(ui, rect);
+                        width - poster_width
+                    } else {
+                        width
+                    };
+                    let form_width = (form_area - if wide { 58.0 } else { 8.0 }).clamp(1.0, 376.0);
+                    ui.add_space((form_area - form_width) * 0.5);
+                    ui.vertical(|ui| {
+                        ui.set_width(form_width);
+                        egui::ScrollArea::vertical()
+                            .auto_shrink([false, false])
+                            .show(ui, |ui| {
+                                ui.spacing_mut().item_spacing = vec2(8.0, 6.0);
+                                ui.add_space(
+                                    ((height - if wide { 508.0 } else { 585.0 }) * 0.45).max(0.0),
+                                );
+                                if !wide {
+                                    brand(ui);
+                                    ui.add_space(15.0);
+                                }
+                                ui.label(display("Connect to a server", 34.0));
+                                muted(ui, "Sign in with your Proxmox VE credentials.");
+                                ui.add_space(15.0);
+                                self.connection_form(ui);
+                                if self.work.is_some() || self.notice.is_some() {
+                                    self.feedback(ui);
+                                }
+                                ui.add_space(13.0);
+                                ui.separator();
+                                ui.add_space(4.0);
+                                ui.horizontal_wrapped(|ui| {
+                                    ui.spacing_mut().item_spacing.x = 18.0;
+                                    muted(ui, "Try a demo");
+                                    ui.add_enabled_ui(self.work.is_none(), |ui| {
+                                        for (label, standalone) in
+                                            [("Cluster →", false), ("Standalone →", true)]
+                                        {
+                                            if ui.link(label).clicked() {
+                                                self.enter_demo(standalone);
+                                            }
+                                        }
+                                    });
+                                });
+                            });
+                    });
+                });
+            });
+    }
+
+    fn connection_form(&mut self, ui: &mut Ui) {
+        let mut enter = false;
+        ui.add_enabled_ui(self.work.is_none(), |ui| {
+            egui::Frame::new()
+                .fill(DARK_CARD)
+                .corner_radius(9)
+                .inner_margin(3)
+                .show(ui, |ui| {
+                    ui.horizontal(|ui| {
+                        ui.spacing_mut().item_spacing.x = 3.0;
+                        let half = (ui.available_width() - 3.0) * 0.5;
+                        for (label, token) in [("Password", false), ("API token", true)] {
+                            let selected = token == self.token_auth;
+                            let label =
+                                RichText::new(label).color(if selected { IVORY } else { MUTED });
+                            let button = egui::Button::selectable(selected, label)
+                                .fill(if selected {
+                                    DARK_BORDER
+                                } else {
+                                    Color32::TRANSPARENT
+                                })
+                                .stroke(Stroke::NONE)
+                                .corner_radius(7);
+                            if ui.add_sized([half, 33.0], button).clicked() {
+                                self.token_auth = token;
+                            }
+                        }
+                    });
+                });
+            ui.add_space(7.0);
+            field(
+                ui,
+                "Server URL",
+                &mut self.base,
+                "https://pve.example:8006",
+                false,
+            );
+            let (identity_label, identity_hint, secret_label) = if self.token_auth {
+                ("Token ID", "user@realm!token", "Token secret")
+            } else {
+                ("Username", "user@realm", "Password")
+            };
+            field(ui, identity_label, &mut self.identity, identity_hint, false);
+            let secret = field(ui, secret_label, &mut self.secret, "", true);
+            enter = secret.lost_focus() && ui.input(|input| input.key_pressed(egui::Key::Enter));
+        });
+        ui.add_space(6.0);
+        let ready = self.work.is_none()
+            && !self.base.trim().is_empty()
+            && !self.identity.trim().is_empty()
+            && !self.secret.is_empty();
+        let connect = ui.scope(|ui| {
+            ui.visuals_mut().disabled_alpha = 0.73;
+            ui.add_enabled(
+                ready,
+                primary("Connect to server")
+                    .right_text(RichText::new("→").size(20.0).color(CHARCOAL))
+                    .min_size(vec2(ui.available_width(), 40.0)),
+            )
+        });
+        if connect.inner.clicked() || (ready && enter) {
+            self.connect(ui.ctx());
+        }
+    }
+}

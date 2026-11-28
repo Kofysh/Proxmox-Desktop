@@ -5,7 +5,7 @@
 Pour un bureau Linux x86-64 avec Flatpak, téléchargez le fichier `.flatpak` et lancez les commandes suivantes dans le dossier du téléchargement. Le premier lancement nécessite le runtime Freedesktop 26.08, que Flatpak peut télécharger depuis Flathub.
 
 ```sh
-flatpak install --user ./proxmox-desktop-0.2.0-linux-x64.flatpak
+flatpak install --user ./proxmox-desktop-0.3.0-linux-x64.flatpak
 flatpak run io.github.Kofysh.ProxmoxDesktop
 ```
 
@@ -13,12 +13,12 @@ Des paquets natifs sont également disponibles pour Debian et Ubuntu (`.deb`), F
 
 ## Lancer la version portable
 
-Les archives portables de cette version sont `proxmox-desktop-0.2.0-windows-x64.zip` et `proxmox-desktop-0.2.0-linux-x64.tar.gz`. Les builds portables précédents portent la version 0.1.0.
+Les archives portables de cette version sont `proxmox-desktop-0.3.0-windows-x64.zip` et `proxmox-desktop-0.3.0-linux-x64.tar.gz`.
 
 - **Windows x64** — extrayez le ZIP puis ouvrez `proxmox-desktop.exe`.
 - **Linux x86-64** — extrayez le fichier `.tar.gz`, ouvrez le dossier extrait et lancez `./proxmox-desktop` dans une session graphique X11 ou Wayland avec OpenGL.
 
-Le bouton **Standalone demo** permet de découvrir l'interface sans compte Proxmox.
+Le bouton **Standalone** permet de découvrir l'interface sans compte Proxmox.
 Les archives des deux plateformes sont générées par le workflow GitHub Actions **Proxmox Desktop packages**.
 
 ## Compiler depuis les sources
