@@ -230,6 +230,7 @@ impl Desktop {
             self.search.clear();
             self.kind = None;
             self.status = Status::Any;
+            self.sort = crate::Sort::Name;
             self.selected = Some(key);
             self.page = Page::Inventory;
         }

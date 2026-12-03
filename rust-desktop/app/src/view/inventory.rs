@@ -1,4 +1,5 @@
 use super::*;
+use crate::machine_query;
 
 impl Desktop {
     pub(super) fn inventory_content(&mut self, ui: &mut Ui, split: bool) {
@@ -14,7 +15,7 @@ impl Desktop {
                 egui::TextEdit::singleline(&mut self.search)
                     .desired_width(search_width)
                     .margin(egui::Margin::symmetric(11, 9))
-                    .hint_text("Search by name, ID, host or status"),
+                    .hint_text("Search by name, ID, host, server or tag"),
             );
             search.widget_info(|| {
                 egui::WidgetInfo::labeled(egui::WidgetType::TextEdit, true, "Search guests")
@@ -30,24 +31,29 @@ impl Desktop {
                         ui.selectable_value(&mut self.status, status, status.label());
                     }
                 });
+            egui::ComboBox::from_id_salt("guest_sort")
+                .width(108.0)
+                .selected_text(self.sort.label())
+                .show_ui(ui, |ui| {
+                    for sort in crate::Sort::all() {
+                        ui.selectable_value(&mut self.sort, sort, sort.label());
+                    }
+                });
         });
         ui.add_space(7.0);
         let snapshot = self.inventory.as_ref().expect("connected workspace");
-        let search = self.search.trim().to_lowercase();
-        let guests: Vec<_> = snapshot
-            .guests
-            .iter()
-            .filter(|guest| {
-                self.kind.is_none_or(|kind| kind == guest.key.kind)
-                    && (self.status == Status::Any
-                        || guest.status.eq_ignore_ascii_case(self.status.label()))
-                    && (search.is_empty()
-                        || guest.title().to_lowercase().contains(&search)
-                        || guest.node.to_lowercase().contains(&search)
-                        || guest.status.to_lowercase().contains(&search)
-                        || guest.key.id.to_string().contains(&search))
-            })
-            .collect();
+        let status_filter = match self.status {
+            Status::Any => machine_query::StatusFilter::Any,
+            Status::Running => machine_query::StatusFilter::Running,
+            Status::Stopped => machine_query::StatusFilter::Stopped,
+        };
+        let guests = machine_query::apply(
+            &snapshot.guests,
+            &self.search,
+            machine_query::TypeFilter::from_kind(self.kind),
+            status_filter,
+            self.sort,
+        );
         if self
             .selected
             .as_ref()
@@ -342,6 +348,42 @@ impl Desktop {
             });
             ui.label(display(guest.title(), 23.0));
             muted(ui, format!("Host  ·  {}", guest.node));
+            if !guest.server.is_empty() {
+                muted(ui, format!("Server  ·  {}", guest.server));
+            }
+            ui.add_space(4.0);
+            ui.horizontal_wrapped(|ui| {
+                ui.label(
+                    RichText::new(format!("CPU {:.1}%", guest.cpu_percent()))
+                        .monospace()
+                        .size(12.0)
+                        .color(MUTED),
+                );
+                ui.label(
+                    RichText::new(format!("RAM {:.1}%", guest.mem_percent()))
+                        .monospace()
+                        .size(12.0)
+                        .color(MUTED),
+                );
+                ui.label(
+                    RichText::new(format!("Up {}", guest.uptime_label()))
+                        .monospace()
+                        .size(12.0)
+                        .color(MUTED),
+                );
+            });
+            let tags: Vec<_> = guest.tags().collect();
+            if !tags.is_empty() {
+                ui.horizontal_wrapped(|ui| {
+                    for tag in tags {
+                        ui.label(
+                            RichText::new(tag)
+                                .size(12.0)
+                                .color(SAND),
+                        );
+                    }
+                });
+            }
             ui.separator();
             let pending = self.activity.iter().any(|task| {
                 task.action.key == guest.key

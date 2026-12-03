@@ -1,12 +1,14 @@
 #![cfg_attr(all(windows, not(debug_assertions)), windows_subsystem = "windows")]
 
 mod backend;
+mod machine_query;
 mod view;
 
 use std::{sync::mpsc, thread};
 
 use backend::{Credentials, GuestKey, Membership, Power, Response, Session, Snapshot};
 use eframe::egui;
+use machine_query::Sort;
 
 fn main() -> eframe::Result {
     let standalone_demo = std::env::args().any(|arg| arg == "--demo-standalone");
@@ -104,6 +106,7 @@ struct Desktop {
     search: String,
     kind: Option<backend::Kind>,
     status: Status,
+    sort: Sort,
     selected: Option<GuestKey>,
     confirmation: Option<Confirmation>,
     focus_confirmation: bool,

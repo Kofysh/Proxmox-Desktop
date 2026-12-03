@@ -53,12 +53,17 @@ installation utilise `%LOCALAPPDATA%\Programs\ProxmoxDesktop`. Une mise à jour
 conserve le répertoire déjà choisi. Sa compilation est décrite dans
 [`installer/README.md`](installer/README.md).
 
-## Vérification de la parité de l'inventaire
+## Filtrage de l'inventaire
+
+La vue Guests utilise le même contrat que le `MachineQuery` WinUI : recherche
+sur le nom, le VMID, le nœud, le serveur et les tags, filtres de type et d'état,
+et tris par nom, VMID, CPU, mémoire, état ou uptime. Les métriques CPU, mémoire,
+uptime et tags viennent de l'API `cluster/resources`.
 
 Avec Rust Anything 5, le SDK .NET 10 et Cargo disponibles sur le `PATH`, lancez
 `bash parity/check-machine-query.sh`. Le script compile les sources C#
 originales du filtrage dans un projet temporaire, enregistre leurs résultats,
-puis exécute `diff` et `gate` sur le port Rust.
+puis exécute `diff` et `gate` sur le port Rust de référence dans `parity/`.
 
 Rust Anything 5.0.2 accepte le C# pour `bridge` et `record`. Son profilage
 `go` refuse les workloads C#. Le gate porte sur `MachineQuery.Apply` et son

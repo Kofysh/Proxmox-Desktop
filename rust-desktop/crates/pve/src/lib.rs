@@ -11,7 +11,7 @@ use reqwest::{
 };
 use serde::{Deserialize, de::DeserializeOwned};
 
-#[derive(Debug, Clone, PartialEq, Eq)]
+#[derive(Debug, Clone, PartialEq)]
 pub struct Inventory {
     pub topology: Topology,
     pub nodes: Vec<Node>,
@@ -32,13 +32,18 @@ pub struct Node {
     pub status: String,
 }
 
-#[derive(Debug, Clone, PartialEq, Eq)]
+#[derive(Debug, Clone, PartialEq)]
 pub struct Machine {
     pub id: u64,
     pub node: String,
     pub kind: MachineKind,
     pub name: String,
     pub status: String,
+    pub cpu: f64,
+    pub mem: u64,
+    pub maxmem: u64,
+    pub uptime: u64,
+    pub tags: String,
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Deserialize)]
@@ -357,6 +362,16 @@ struct Guest {
     kind: MachineKind,
     name: Option<String>,
     status: Option<String>,
+    #[serde(default)]
+    cpu: f64,
+    #[serde(default)]
+    mem: u64,
+    #[serde(default)]
+    maxmem: u64,
+    #[serde(default)]
+    uptime: u64,
+    #[serde(default)]
+    tags: Option<String>,
 }
 
 impl From<Guest> for Machine {
@@ -370,6 +385,11 @@ impl From<Guest> for Machine {
                 .filter(|name| !name.is_empty())
                 .unwrap_or_else(|| guest.vmid.to_string()),
             status: guest.status.unwrap_or_else(|| "unknown".into()),
+            cpu: guest.cpu,
+            mem: guest.mem,
+            maxmem: guest.maxmem,
+            uptime: guest.uptime,
+            tags: guest.tags.unwrap_or_default(),
         }
     }
 }
@@ -477,6 +497,11 @@ mod tests {
                     kind: MachineKind::Qemu,
                     name: "debian".into(),
                     status: "running".into(),
+                    cpu: 0.0,
+                    mem: 0,
+                    maxmem: 0,
+                    uptime: 0,
+                    tags: String::new(),
                 },
                 Machine {
                     id: 101,
@@ -484,9 +509,30 @@ mod tests {
                     kind: MachineKind::Lxc,
                     name: "101".into(),
                     status: "unknown".into(),
+                    cpu: 0.0,
+                    mem: 0,
+                    maxmem: 0,
+                    uptime: 0,
+                    tags: String::new(),
                 }
             ]
         );
+    }
+
+    #[test]
+    fn parses_guest_metrics_and_tags() {
+        let envelope: Envelope<Vec<Guest>> = serde_json::from_str(
+            r#"{"data":[{"vmid":100,"node":"host-a","type":"qemu","name":"debian",
+                 "status":"running","cpu":0.25,"mem":512,"maxmem":1024,"uptime":90,
+                 "tags":"prod; frontend"}]}"#,
+        )
+        .unwrap();
+        let machine = Machine::from(envelope.data.into_iter().next().unwrap());
+        assert_eq!(machine.cpu, 0.25);
+        assert_eq!(machine.mem, 512);
+        assert_eq!(machine.maxmem, 1024);
+        assert_eq!(machine.uptime, 90);
+        assert_eq!(machine.tags, "prod; frontend");
     }
 
     #[test]

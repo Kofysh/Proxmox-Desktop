@@ -41,6 +41,12 @@ pub struct Guest {
     pub node: String,
     pub name: String,
     pub status: String,
+    pub server: String,
+    pub cpu: f64,
+    pub mem: u64,
+    pub maxmem: u64,
+    pub uptime: u64,
+    pub tags: String,
 }
 
 impl Guest {
@@ -51,10 +57,54 @@ impl Guest {
             &self.name
         }
     }
+
+    pub fn mem_percent(&self) -> f64 {
+        if self.maxmem > 0 {
+            self.mem as f64 / self.maxmem as f64 * 100.0
+        } else {
+            0.0
+        }
+    }
+
+    pub fn cpu_percent(&self) -> f64 {
+        self.cpu * 100.0
+    }
+
+    pub fn tags(&self) -> impl Iterator<Item = &str> {
+        self.tags
+            .split(';')
+            .map(str::trim)
+            .filter(|tag| !tag.is_empty())
+    }
+
+    pub fn uptime_label(&self) -> String {
+        match self.uptime {
+            0 => "—".into(),
+            seconds if seconds < 60 => format!("{seconds}s"),
+            seconds if seconds < 3600 => format!("{}m", seconds / 60),
+            seconds if seconds < 86400 => {
+                format!("{}h {}m", seconds / 3600, seconds % 3600 / 60)
+            }
+            seconds => format!("{}d {}h", seconds / 86400, seconds % 86400 / 3600),
+        }
+    }
 }
 
-impl From<Inventory> for Snapshot {
-    fn from(inventory: Inventory) -> Self {
+fn host_label(base: &str) -> String {
+    Url::parse(base)
+        .ok()
+        .and_then(|url| {
+            let host = url.host_str()?.to_owned();
+            match url.port() {
+                Some(port) => Some(format!("{host}:{port}")),
+                None => Some(host),
+            }
+        })
+        .unwrap_or_else(|| base.trim_end_matches('/').to_owned())
+}
+
+impl Snapshot {
+    fn from_inventory(inventory: Inventory, server: String) -> Self {
         let membership = match inventory.topology {
             Topology::Standalone => Membership::Standalone,
             Topology::Cluster { name, quorate } => Membership::Cluster { name, quorate },
@@ -80,6 +130,12 @@ impl From<Inventory> for Snapshot {
                 node: guest.node,
                 name: guest.name,
                 status: guest.status,
+                server: server.clone(),
+                cpu: guest.cpu,
+                mem: guest.mem,
+                maxmem: guest.maxmem,
+                uptime: guest.uptime,
+                tags: guest.tags,
             })
             .collect();
         guests.sort_by_key(|guest| guest.key.id);
@@ -166,13 +222,20 @@ pub fn connect(base: String, credentials: Credentials) -> Response {
             "Could not load inventory. Check connectivity, credentials, and inventory permissions.",
         );
     };
-    Response::Connected(Box::new(Session { base, client }), inventory.into())
+    let server = host_label(&base);
+    Response::Connected(
+        Box::new(Session { base, client }),
+        Snapshot::from_inventory(inventory, server),
+    )
 }
 
 impl Session {
     pub fn refresh(&self) -> Response {
         match self.client.inventory() {
-            Ok(inventory) => Response::Refreshed(inventory.into()),
+            Ok(inventory) => Response::Refreshed(Snapshot::from_inventory(
+                inventory,
+                host_label(&self.base),
+            )),
             Err(_) => {
                 Response::Failed("Refresh failed. Check connectivity and inventory permissions.")
             }
@@ -227,26 +290,112 @@ impl Session {
 }
 
 pub fn demo() -> Snapshot {
+    let server = String::from("demo.lab");
     let hosts = vec![
         ("pve-north".into(), "online".into()),
         ("pve-south".into(), "online".into()),
     ];
     let guests = [
-        (101, Kind::Vm, "build-runner", "pve-north", "running"),
-        (102, Kind::Vm, "staging-web", "pve-north", "running"),
-        (103, Kind::Vm, "archive", "pve-south", "stopped"),
-        (104, Kind::Vm, "workstation", "pve-south", "stopped"),
-        (201, Kind::Container, "metrics", "pve-north", "running"),
-        (202, Kind::Container, "edge-proxy", "pve-south", "running"),
-        (203, Kind::Container, "sandbox", "pve-south", "stopped"),
+        (
+            101,
+            Kind::Vm,
+            "build-runner",
+            "pve-north",
+            "running",
+            "ci; build",
+            0.42,
+            6_442_450_944u64,
+            8_589_934_592,
+            86_400,
+        ),
+        (
+            102,
+            Kind::Vm,
+            "staging-web",
+            "pve-north",
+            "running",
+            "prod; frontend",
+            0.18,
+            2_147_483_648,
+            4_294_967_296,
+            12_600,
+        ),
+        (
+            103,
+            Kind::Vm,
+            "archive",
+            "pve-south",
+            "stopped",
+            "storage",
+            0.0,
+            0,
+            17_179_869_184,
+            0,
+        ),
+        (
+            104,
+            Kind::Vm,
+            "workstation",
+            "pve-south",
+            "stopped",
+            "desktop",
+            0.0,
+            0,
+            16_106_127_360,
+            0,
+        ),
+        (
+            201,
+            Kind::Container,
+            "metrics",
+            "pve-north",
+            "running",
+            "observability",
+            0.07,
+            268_435_456,
+            536_870_912,
+            345_600,
+        ),
+        (
+            202,
+            Kind::Container,
+            "edge-proxy",
+            "pve-south",
+            "running",
+            "prod; edge",
+            0.11,
+            134_217_728,
+            268_435_456,
+            7_200,
+        ),
+        (
+            203,
+            Kind::Container,
+            "sandbox",
+            "pve-south",
+            "stopped",
+            "lab",
+            0.0,
+            0,
+            268_435_456,
+            0,
+        ),
     ]
     .into_iter()
-    .map(|(id, kind, name, node, status)| Guest {
-        key: GuestKey { kind, id },
-        name: name.into(),
-        node: node.into(),
-        status: status.into(),
-    })
+    .map(
+        |(id, kind, name, node, status, tags, cpu, mem, maxmem, uptime)| Guest {
+            key: GuestKey { kind, id },
+            name: name.into(),
+            node: node.into(),
+            status: status.into(),
+            server: server.clone(),
+            cpu,
+            mem,
+            maxmem,
+            uptime,
+            tags: tags.into(),
+        },
+    )
     .collect();
     Snapshot {
         membership: Membership::Cluster {
