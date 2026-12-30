@@ -1,0 +1,79 @@
+name: Embedded console
+on:
+  workflow_call:
+  workflow_dispatch:
+  push:
+    branches: ["**"]
+    paths:
+      - 'app/**'
+      - 'crates/**'
+      - 'installer/**'
+      - 'tests/**'
+      - 'Cargo.*'
+      - 'LICENSE'
+      - '.github/workflows/embedded-console.yml'
+  pull_request:
+    paths:
+      - 'app/**'
+      - 'crates/**'
+      - 'installer/**'
+      - 'tests/**'
+      - 'Cargo.*'
+      - 'LICENSE'
+      - '.github/workflows/embedded-console.yml'
+permissions:
+  contents: read
+jobs:
+  console:
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - os: ubuntu-22.04
+            platform: linux-x64
+            binary: proxmox-desktop
+          - os: windows-2022
+            platform: windows-x64
+            binary: proxmox-desktop.exe
+    runs-on: ${{ matrix.os }}
+    defaults:
+      run:
+        working-directory: .
+    steps:
+      - uses: actions/checkout@v5
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - run: rustup update stable
+      - name: Install Linux WebView build dependencies
+        if: runner.os == 'Linux'
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y libwebkit2gtk-4.1-dev libgtk-3-dev libxkbcommon-dev libwayland-dev libx11-dev xvfb xauth dbus-x11 openssl
+      - name: Test embedded console
+        run: cargo +stable test --workspace --locked --features embedded-console
+      - name: Build embedded console
+        run: cargo +stable build --release --locked --features embedded-console
+      - name: Native HTTPS console smoke test
+        if: runner.os == 'Linux'
+        env:
+          GDK_BACKEND: x11
+          WEBKIT_DISABLE_DMABUF_RENDERER: '1'
+        run: |
+          fixture="$(mktemp -d)"
+          ca=/usr/local/share/ca-certificates/proxmox-desktop-console-fixture.crt
+          trap 'sudo rm -f "$ca"; sudo update-ca-certificates >/dev/null; rm -rf "$fixture"' EXIT
+          openssl req -x509 -newkey rsa:2048 -nodes -days 1 -subj '/CN=Proxmox Desktop CI CA' -keyout "$fixture/ca.key" -out "$fixture/ca.crt" >/dev/null 2>&1
+          openssl req -new -newkey rsa:2048 -nodes -subj '/CN=localhost' -keyout "$fixture/key.pem" -out "$fixture/server.csr" >/dev/null 2>&1
+          printf 'subjectAltName=DNS:localhost,IP:127.0.0.1\nextendedKeyUsage=serverAuth\n' > "$fixture/ext.cnf"
+          openssl x509 -req -in "$fixture/server.csr" -CA "$fixture/ca.crt" -CAkey "$fixture/ca.key" -CAcreateserial -days 1 -extfile "$fixture/ext.cnf" -out "$fixture/cert.pem"
+          sudo install -m 0644 "$fixture/ca.crt" "$ca"
+          sudo update-ca-certificates
+          xvfb-run -a dbus-run-session -- python tests/console_smoke.py target/release/proxmox-desktop "$fixture/cert.pem" "$fixture/key.pem"
+      - name: Package portable build
+        run: python installer/package.py ${{ matrix.platform }} target/release/${{ matrix.binary }} target/console-packages
+      - uses: actions/upload-artifact@v5
+        with:
+          name: proxmox-desktop-embedded-console-${{ matrix.platform }}
+          path: target/console-packages/*
+          if-no-files-found: error

@@ -1,0 +1,35 @@
+pkgname=proxmox-desktop-bin
+pkgver=@VERSION@
+pkgrel=1
+pkgdesc='Native Rust client for Proxmox VE'
+arch=('x86_64' 'aarch64')
+url='https://github.com/Kofysh/Proxmox-Desktop'
+license=('MIT')
+depends=('glibc' 'gcc-libs' 'libglvnd' 'libxkbcommon' 'libx11' 'wayland' 'xdg-utils')
+optdepends=('libsecret: system keyring' 'libnotify: task notifications')
+provides=("proxmox-desktop=$pkgver")
+conflicts=('proxmox-desktop')
+_base="$url/releases/download/v$pkgver/proxmox-desktop-$pkgver-linux"
+source_x86_64=("$_base-x64.tar.gz")
+source_aarch64=("$_base-arm64.tar.gz")
+sha256sums_x86_64=('@x64@')
+sha256sums_aarch64=('@arm64@')
+
+package() {
+    local platform=x64
+    if [[ $CARCH == aarch64 ]]; then platform=arm64; fi
+    cd "$srcdir/proxmox-desktop-$pkgver-linux-$platform"
+    install -Dm755 proxmox-desktop "$pkgdir/usr/bin/proxmox-desktop"
+    install -Dm644 LICENSE "$pkgdir/usr/share/licenses/$pkgname/LICENSE"
+    install -m644 *-OFL.txt "$pkgdir/usr/share/licenses/$pkgname/"
+    install -Dm644 README.md "$pkgdir/usr/share/doc/$pkgname/README.md"
+    install -d "$pkgdir/usr/share/applications"
+    cat > "$pkgdir/usr/share/applications/io.github.Kofysh.ProxmoxDesktop.desktop" <<DESKTOP
+[Desktop Entry]
+Type=Application
+Name=Proxmox Desktop
+Exec=proxmox-desktop
+Categories=Network;System;
+Terminal=false
+DESKTOP
+}

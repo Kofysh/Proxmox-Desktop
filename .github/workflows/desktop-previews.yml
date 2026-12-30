@@ -1,0 +1,34 @@
+name: Desktop screenshots
+on:
+  workflow_dispatch:
+  push:
+    paths: ["tests/capture.sh"]
+  pull_request:
+    paths: ['.github/workflows/desktop-previews.yml', 'tests/capture.sh']
+permissions:
+  contents: read
+jobs:
+  preview:
+    runs-on: ubuntu-24.04
+    defaults:
+      run:
+        working-directory: .
+    steps:
+      - uses: actions/checkout@v5
+      - run: |
+          sudo apt-get update
+          sudo apt-get install -y xvfb x11-utils xauth xdotool imagemagick libgl1-mesa-dri libxkbcommon-x11-0 libxkbcommon-dev libwayland-dev libx11-dev
+          rustup update stable
+          rustup component add --toolchain stable rustfmt clippy
+      - uses: actions/cache@v4
+        with:
+          path: |
+            ~/.cargo/registry
+            target/debug
+          key: preview-${{ runner.os }}-${{ hashFiles('Cargo.lock') }}
+      - run: cargo +stable build --locked
+      - run: xvfb-run -a -s '-screen 0 1600x1000x24' bash tests/capture.sh
+      - uses: actions/upload-artifact@v5
+        with:
+          name: desktop-previews
+          path: target/screens/*.png
