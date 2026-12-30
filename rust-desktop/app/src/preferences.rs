@@ -71,11 +71,11 @@ fn latest() -> Option<String> {
         .send().ok()?.error_for_status().ok()?.json().ok()?;
     let current = version(env!("CARGO_PKG_VERSION"))?;
     let best = releases.iter().filter(|v| v["draft"] == false && v["prerelease"] == false)
-        .filter_map(|v| version(v["tag_name"].as_str()?.strip_prefix("rust-v")?)).max();
+        .filter_map(|v| version(v["tag_name"].as_str()?.strip_prefix("v")?)).max();
     Some(match best {
-        Some([a,b,c]) if [a,b,c] > current => format!("rust-v{a}.{b}.{c}"),
+        Some([a,b,c]) if [a,b,c] > current => format!("v{a}.{b}.{c}"),
         Some(_) => tr("Up to date").into(),
-        None => tr("No published Rust release").into(),
+        None => tr("No published release").into(),
     })
 }
 
@@ -88,7 +88,7 @@ fn check(ctx: &egui::Context, download: bool) {
     let ctx = ctx.clone();
     thread::spawn(move || {
         let mut message = latest().unwrap_or_else(|| tr("Update check failed").into());
-        if download && message.starts_with("rust-v") {
+        if download && message.starts_with("v") {
             let detail = match download_update(&message) {
                 Some(file) => format!("{} · {}",tr("Verified download"),file.display()),
                 None => tr("Download or verification failed").to_owned(),
@@ -253,7 +253,7 @@ impl Desktop {
                 if save(&cfg).is_err() { self.notify("Could not save preferences.",true); }
             }
             let status = UPDATE.get_or_init(Default::default).lock().unwrap().clone();
-            if status.starts_with("rust-v") {
+            if status.starts_with("v") {
                 let status = status.lines().next().unwrap_or_default();
                 ui.hyperlink_to(status, format!("https://github.com/Kofysh/Proxmox-Desktop/releases/tag/{status}"));
             }
@@ -402,7 +402,7 @@ fn verified(mut stream: impl std::io::Read, mut out: impl std::io::Write, expect
 
 fn download_update(tag: &str) -> Option<PathBuf> {
     use std::io::Read;
-    let [a,b,c] = version(tag.strip_prefix("rust-v")?)?;
+    let [a,b,c] = version(tag.strip_prefix("v")?)?;
     let arch = match std::env::consts::ARCH { "x86_64" => "x64", "aarch64" => "arm64", _ => return None };
     let suffix = match std::env::consts::OS {
         "linux" => format!("linux-{arch}.tar.gz"),
@@ -411,7 +411,7 @@ fn download_update(tag: &str) -> Option<PathBuf> {
     };
     let edition = if cfg!(feature="embedded-console") { "embedded-" } else { "" };
     let name = format!("proxmox-desktop-{a}.{b}.{c}-{edition}{suffix}");
-    let base = format!("https://github.com/Kofysh/Proxmox-Desktop/releases/download/rust-v{a}.{b}.{c}");
+    let base = format!("https://github.com/Kofysh/Proxmox-Desktop/releases/download/v{a}.{b}.{c}");
     let client = reqwest::blocking::Client::builder().https_only(true).timeout(Duration::from_secs(180)).build().ok()?;
     let get = |file: &str| client.get(format!("{base}/{file}")).send().ok()?.error_for_status().ok();
     let mut sums = String::new();

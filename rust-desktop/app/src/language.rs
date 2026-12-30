@@ -46,7 +46,7 @@ pub fn tr(text: &'static str) -> &'static str {
         "Sign out after inactivity (minutes, 0 disables)" => "Déconnexion après inactivité (minutes, 0 désactive)",
         "Signed out due to inactivity." => "Déconnexion après inactivité.",
         "Up to date" => "À jour",
-        "No published Rust release" => "Aucune version Rust publiée",
+        "No published release" => "Aucune version publiée",
         "Update check failed" => "Échec de la recherche de mises à jour",
         "Task completed" => "Tâche terminée",
         "Task failed" => "Échec de la tâche",

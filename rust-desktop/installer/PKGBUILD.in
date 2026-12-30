@@ -9,7 +9,7 @@ depends=('glibc' 'gcc-libs' 'libglvnd' 'libxkbcommon' 'libx11' 'wayland' 'xdg-ut
 optdepends=('libsecret: system keyring' 'libnotify: task notifications')
 provides=("proxmox-desktop=$pkgver")
 conflicts=('proxmox-desktop')
-_base="$url/releases/download/rust-v$pkgver/proxmox-desktop-$pkgver-linux"
+_base="$url/releases/download/v$pkgver/proxmox-desktop-$pkgver-linux"
 source_x86_64=("$_base-x64.tar.gz")
 source_aarch64=("$_base-arm64.tar.gz")
 sha256sums_x86_64=('@x64@')

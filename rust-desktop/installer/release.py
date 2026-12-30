@@ -15,8 +15,8 @@ def digest(path):
 def assemble(source, dest, tag):
     manifest = Path(__file__).resolve().parents[1] / "app/Cargo.toml"
     version = tomllib.loads(manifest.read_text())["package"]["version"]
-    if not re.fullmatch(r"[0-9]+\.[0-9]+\.[0-9]+", version) or tag != "rust-v" + version:
-        raise ValueError("Rust release tag must match the app version")
+    if not re.fullmatch(r"[0-9]+\.[0-9]+\.[0-9]+", version) or tag != "v" + version:
+        raise ValueError("Release tag must match the app version")
     dest.mkdir(parents=True, exist_ok=False)
     for folder in sorted(source.glob("proxmox-desktop-*")):
         for path in folder.iterdir():

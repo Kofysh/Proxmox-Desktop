@@ -139,7 +139,7 @@ vous pouvez supprimer avec **Oublier**.
 Les notifications de fin de tâche sont facultatives. Elles utilisent
 `notify-send` sous Linux et les notifications de zone système sous Windows.
 La recherche facultative de mises à jour consulte les versions publiques GitHub
-marquées `rust-vX.Y.Z`, sans transmettre les identifiants Proxmox. L’installation
+marquées `vX.Y.Z`, sans transmettre les identifiants Proxmox. L’installation
 reste manuelle.
 
 ## Gestion des machines
@@ -161,7 +161,7 @@ soumission. Seules les lectures périodiques reprennent automatiquement.
 
 ## Distribution Rust
 
-Un tag `rust-vX.Y.Z` correspondant à la version de `app/Cargo.toml` déclenche la
+Un tag `vX.Y.Z` correspondant à la version de `app/Cargo.toml` déclenche la
 construction et la publication des paquets, des archives avec console intégrée,
 du fichier SHA256SUMS et d’un PKGBUILD pour Arch et CachyOS. Le PKGBUILD généré peut être contrôlé puis
 utilisé avec `makepkg -si` dans un répertoire dédié. La soumission à l’AUR
