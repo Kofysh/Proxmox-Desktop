@@ -25,7 +25,7 @@ class ReleaseTests(unittest.TestCase):
             installer.write_bytes(b"fixture")
             with self.assertRaises(ValueError):
                 assemble(source, dest, "v1.0")
-            assemble(source, dest, "rust-v" + version)
+            assemble(source, dest, "v" + version)
             self.assertEqual(len((dest / "SHA256SUMS").read_text().splitlines()), 16)
             for arch in ("x64", "arm64"):
                 self.assertIn(digest(dest / f"proxmox-desktop-{version}-linux-{arch}.tar.gz"), (dest / "PKGBUILD").read_text())
