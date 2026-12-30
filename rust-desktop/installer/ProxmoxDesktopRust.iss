@@ -1,7 +1,7 @@
 #define AppName "Proxmox Desktop"
 #define AppExe "proxmox-desktop.exe"
 #ifndef AppVersion
-  #define AppVersion "0.4.0"
+  #define AppVersion "0.1.0"
 #endif
 #ifndef BinaryDir
   #define BinaryDir "..\target\x86_64-pc-windows-msvc\release"

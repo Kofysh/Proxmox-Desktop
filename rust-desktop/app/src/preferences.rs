@@ -264,7 +264,7 @@ impl Desktop {
 #[test]
 fn release_versions_are_numeric() {
     assert!(version("0.10.0") > version("0.9.9"));
-    assert_eq!(version("0.4.0-rc"),None);
+    assert_eq!(version("0.1.0-rc"),None);
 }
 
 #[test]
