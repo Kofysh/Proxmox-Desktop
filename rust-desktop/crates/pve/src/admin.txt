@@ -1,0 +1,250 @@
+Datacenter|Ressources|GET|cluster/resources|type=vm,node,storage,pool
+Datacenter|État du cluster|GET|cluster/status|
+Datacenter|Journal|GET|cluster/log|maxnum
+Datacenter|Tâches|GET|cluster/tasks|
+Datacenter|Prochain identifiant|GET|cluster/nextid|
+Datacenter|Serveurs de métriques|GET|cluster/metrics/server|
+Datacenter|Options|GET|cluster/options|
+Datacenter|Modifier les options|PUT|cluster/options|language keyboard console=vv,html5,xtermjs migration bwlimit description
+Datacenter|Pools|GET|pools|
+Datacenter|Créer un pool|POST|pools|!poolid comment
+Datacenter|Modifier un pool|PUT|pools/:poolid|comment vms storage delete=0,1
+Datacenter|Supprimer un pool|DELETE|pools/:poolid|
+Cluster|Membres|GET|cluster/config/nodes|
+Cluster|Créer un cluster|POST|cluster/config|!clustername link0 link1 nodeid votes
+Cluster|Configuration Corosync|GET|cluster/config/totem|
+Cluster|Quorum externe|GET|cluster/config/qdevice|
+Cluster|Informations de rattachement|GET|cluster/config/join|
+Nœuds|Résumé|GET|nodes/:node/status|
+Nœuds|Historique|GET|nodes/:node/rrddata|!timeframe=hour,day,week,month,year cf=AVERAGE,MAX
+Nœuds|Version|GET|nodes/:node/version|
+Nœuds|Services|GET|nodes/:node/services|
+Nœuds|État du service|GET|nodes/:node/services/:service/state|
+Nœuds|Démarrer un service|POST|nodes/:node/services/:service/start|
+Nœuds|Redémarrer un service|POST|nodes/:node/services/:service/restart|
+Nœuds|Recharger un service|POST|nodes/:node/services/:service/reload|
+Nœuds|Arrêter un service|POST|nodes/:node/services/:service/stop|
+Nœuds|Journal système|GET|nodes/:node/syslog|service start limit since until
+Nœuds|Heure|GET|nodes/:node/time|
+Nœuds|Fuseau horaire|PUT|nodes/:node/time|!timezone
+Nœuds|Certificats|GET|nodes/:node/certificates/info|
+Nœuds|Abonnement|GET|nodes/:node/subscription|
+Nœuds|Configuration|GET|nodes/:node/config|
+Nœuds|Démarrer les invités|POST|nodes/:node/startall|vms
+Nœuds|Arrêter les invités|POST|nodes/:node/stopall|vms timeout
+Nœuds|Migrer les invités|POST|nodes/:node/migrateall|!target vms with-local-disks=0,1
+Nœuds|Alimentation du nœud|POST|nodes/:node/status|!command=reboot,shutdown
+VM|État|GET|nodes/:node/qemu/:guest/status/current|
+VM|Matériel et options|GET|nodes/:node/qemu/:guest/config|
+VM|Modifications en attente|GET|nodes/:node/qemu/:guest/pending|
+VM|Créer une VM|POST|nodes/:node/qemu|!vmid !name !memory !cores sockets cpu ostype bios=seabios,ovmf machine scsihw scsi0 virtio0 sata0 ide2 net0 boot onboot=0,1 agent pool description
+VM|Cloner|POST|nodes/:node/qemu/:guest/clone|!newid name full=0,1 target storage pool snapname description
+VM|CPU et mémoire|PUT|nodes/:node/qemu/:guest/config|cores sockets cpu cpulimit cpuunits memory balloon numa=0,1
+VM|Disques et lecteurs|PUT|nodes/:node/qemu/:guest/config|scsihw scsi0 scsi1 scsi2 scsi3 sata0 sata1 virtio0 virtio1 ide0 ide2 efidisk0 tpmstate0
+VM|PCI et USB|PUT|nodes/:node/qemu/:guest/config|hostpci0 hostpci1 usb0 usb1 usb2
+VM|Cartes réseau|PUT|nodes/:node/qemu/:guest/config|net0 net1 net2 net3
+VM|Options|PUT|nodes/:node/qemu/:guest/config|name description tags onboot=0,1 startup boot agent protection=0,1 ostype bios=seabios,ovmf machine tablet=0,1 vga serial0 hotplug
+VM|Cloud-Init|PUT|nodes/:node/qemu/:guest/config|ciuser ipconfig0 ipconfig1 nameserver searchdomain sshkeys
+VM|Régénérer Cloud-Init|PUT|nodes/:node/qemu/:guest/cloudinit|
+VM|Agrandir un disque|PUT|nodes/:node/qemu/:guest/resize|!disk !size
+VM|Déplacer un disque|POST|nodes/:node/qemu/:guest/move_disk|!disk !storage format=raw,qcow2,vmdk
+VM|Convertir en modèle|POST|nodes/:node/qemu/:guest/template|
+VM|Démarrer|POST|nodes/:node/qemu/:guest/status/start|
+VM|Éteindre|POST|nodes/:node/qemu/:guest/status/shutdown|timeout
+VM|Forcer l’arrêt|POST|nodes/:node/qemu/:guest/status/stop|
+VM|Redémarrer|POST|nodes/:node/qemu/:guest/status/reboot|
+VM|Réinitialiser|POST|nodes/:node/qemu/:guest/status/reset|
+VM|Suspendre|POST|nodes/:node/qemu/:guest/status/suspend|todisk=0,1
+VM|Reprendre|POST|nodes/:node/qemu/:guest/status/resume|
+VM|Migrer|POST|nodes/:node/qemu/:guest/migrate|!target online=0,1 with-local-disks=0,1 targetstorage
+VM|Historique|GET|nodes/:node/qemu/:guest/rrddata|!timeframe=hour,day,week,month,year cf=AVERAGE,MAX
+VM|Snapshots|GET|nodes/:node/qemu/:guest/snapshot|
+VM|Créer un snapshot|POST|nodes/:node/qemu/:guest/snapshot|!snapname description vmstate=0,1
+VM|Restaurer un snapshot|POST|nodes/:node/qemu/:guest/snapshot/:snapname/rollback|
+VM|Supprimer un snapshot|DELETE|nodes/:node/qemu/:guest/snapshot/:snapname|
+VM|Supprimer la VM|DELETE|nodes/:node/qemu/:guest|
+LXC|État|GET|nodes/:node/lxc/:guest/status/current|
+LXC|Configuration|GET|nodes/:node/lxc/:guest/config|
+LXC|Interfaces|GET|nodes/:node/lxc/:guest/interfaces|
+LXC|Modifications en attente|GET|nodes/:node/lxc/:guest/pending|
+LXC|Créer un conteneur|POST|nodes/:node/lxc|!vmid !hostname !ostemplate !rootfs !memory !cores !unprivileged=1,0 swap net0 nameserver searchdomain ssh-public-keys onboot=0,1 pool description
+LXC|Cloner|POST|nodes/:node/lxc/:guest/clone|!newid hostname full=0,1 target storage pool snapname description
+LXC|Ressources|PUT|nodes/:node/lxc/:guest/config|cores memory swap cpulimit cpuunits rootfs mp0 mp1
+LXC|Réseau et DNS|PUT|nodes/:node/lxc/:guest/config|hostname net0 net1 net2 net3 nameserver searchdomain
+LXC|Options|PUT|nodes/:node/lxc/:guest/config|description tags startup onboot=0,1 protection=0,1 features
+LXC|Agrandir un volume|PUT|nodes/:node/lxc/:guest/resize|!disk !size
+LXC|Déplacer un volume|POST|nodes/:node/lxc/:guest/move_volume|!volume !storage
+LXC|Convertir en modèle|POST|nodes/:node/lxc/:guest/template|
+LXC|Démarrer|POST|nodes/:node/lxc/:guest/status/start|
+LXC|Éteindre|POST|nodes/:node/lxc/:guest/status/shutdown|timeout
+LXC|Forcer l’arrêt|POST|nodes/:node/lxc/:guest/status/stop|
+LXC|Redémarrer|POST|nodes/:node/lxc/:guest/status/reboot|
+LXC|Suspendre|POST|nodes/:node/lxc/:guest/status/suspend|
+LXC|Reprendre|POST|nodes/:node/lxc/:guest/status/resume|
+LXC|Migrer|POST|nodes/:node/lxc/:guest/migrate|!target restart=0,1 target-storage
+LXC|Historique|GET|nodes/:node/lxc/:guest/rrddata|!timeframe=hour,day,week,month,year cf=AVERAGE,MAX
+LXC|Snapshots|GET|nodes/:node/lxc/:guest/snapshot|
+LXC|Créer un snapshot|POST|nodes/:node/lxc/:guest/snapshot|!snapname description
+LXC|Restaurer un snapshot|POST|nodes/:node/lxc/:guest/snapshot/:snapname/rollback|
+LXC|Supprimer un snapshot|DELETE|nodes/:node/lxc/:guest/snapshot/:snapname|
+LXC|Supprimer le conteneur|DELETE|nodes/:node/lxc/:guest|
+Stockage|Utilisation|GET|nodes/:node/storage|content enabled=0,1
+Stockage|Configuration|GET|storage|
+Stockage|Contenu|GET|nodes/:node/storage/:storage/content|content=images,rootdir,iso,vztmpl,backup,snippets vmid
+Stockage|État|GET|nodes/:node/storage/:storage/status|
+Stockage|Historique|GET|nodes/:node/storage/:storage/rrddata|!timeframe=hour,day,week,month,year
+Stockage|Ajouter un répertoire|POST|storage|!storage !path !content nodes shared=0,1 type@dir
+Stockage|Ajouter NFS|POST|storage|!storage !server !export !content options nodes type@nfs
+Stockage|Ajouter ZFS|POST|storage|!storage !pool content sparse=0,1 nodes type@zfspool
+Stockage|Ajouter LVM|POST|storage|!storage !vgname nodes shared=0,1 type@lvm
+Stockage|Ajouter LVM-thin|POST|storage|!storage !vgname !thinpool nodes type@lvmthin
+Stockage|Modifier|PUT|storage/:storage|content nodes disable=0,1 shared=0,1 prune-backups
+Stockage|Retirer la configuration|DELETE|storage/:storage|
+Stockage|Importer une ISO ou un modèle|POST|nodes/:node/storage/:storage/upload|!content=iso,vztmpl !file
+Stockage|Modèles disponibles|GET|nodes/:node/aplinfo|
+Stockage|Télécharger un modèle|POST|nodes/:node/aplinfo|!storage !template
+Disques|Disques physiques|GET|nodes/:node/disks/list|
+Disques|SMART|GET|nodes/:node/disks/smart|!disk
+Disques|ZFS|GET|nodes/:node/disks/zfs|
+Disques|Détail ZFS|GET|nodes/:node/disks/zfs/:name|
+Disques|LVM|GET|nodes/:node/disks/lvm|
+Disques|LVM-thin|GET|nodes/:node/disks/lvmthin|
+Disques|Répertoires|GET|nodes/:node/disks/directory|
+Disques|Disques inutilisés|GET|nodes/:node/disks/list|type@unused
+Disques|Créer un pool ZFS|POST|nodes/:node/disks/zfs|!name !raidlevel=single,mirror,raid10,raidz,raidz2,raidz3 !devices ashift compression=on,off,lz4,gzip,zstd add_storage=1,0
+Disques|Créer un groupe LVM|POST|nodes/:node/disks/lvm|!name !device add_storage=1,0
+Disques|Créer un pool LVM-thin|POST|nodes/:node/disks/lvmthin|!name !device add_storage=1,0
+Disques|Créer un système de fichiers|POST|nodes/:node/disks/directory|!name !device !filesystem=ext4,xfs add_storage=1,0
+Réseau|Interfaces|GET|nodes/:node/network|
+Réseau|Détails|GET|nodes/:node/network/:iface|
+Réseau|Créer un bridge|POST|nodes/:node/network|!iface !bridge_ports cidr cidr6 gateway gateway6 bridge_vlan_aware=0,1 autostart=0,1 mtu comments type@bridge
+Réseau|Créer un VLAN|POST|nodes/:node/network|!iface !vlan-raw-device !vlan-id cidr cidr6 autostart=0,1 mtu type@vlan
+Réseau|Créer un bond|POST|nodes/:node/network|!iface !slaves !bond_mode=active-backup,802.3ad,balance-rr,balance-xor mtu autostart=0,1 type@bond
+Réseau|Modifier|PUT|nodes/:node/network/:iface|!type=eth,bridge,bond,vlan cidr cidr6 gateway gateway6 bridge_ports bridge_vlan_aware=0,1 mtu autostart=0,1 comments
+Réseau|Supprimer|DELETE|nodes/:node/network/:iface|
+Réseau|Appliquer les changements|PUT|nodes/:node/network|
+Réseau|Annuler les changements|DELETE|nodes/:node/network|
+Réseau|DNS|GET|nodes/:node/dns|
+Réseau|Configurer le DNS|PUT|nodes/:node/dns|!search dns1 dns2 dns3
+Réseau|Fichier hosts|GET|nodes/:node/hosts|
+SDN|Zones|GET|cluster/sdn/zones|
+SDN|Réseaux virtuels|GET|cluster/sdn/vnets|
+SDN|Sous-réseaux|GET|cluster/sdn/vnets/:vnet/subnets|
+SDN|Ajouter une zone simple|POST|cluster/sdn/zones|!zone nodes mtu type@simple
+SDN|Créer un VNet|POST|cluster/sdn/vnets|!vnet !zone tag alias
+SDN|Appliquer|PUT|cluster/sdn|
+Sauvegardes|Planification|GET|cluster/backup|
+Sauvegardes|Invités sans sauvegarde planifiée|GET|cluster/backup-info/not-backed-up|
+Sauvegardes|Archives|GET|nodes/:node/storage/:storage/content|content@backup vmid
+Sauvegardes|Sauvegarder|POST|nodes/:node/vzdump|!vmid !storage mode=snapshot,suspend,stop compress=zstd,lzo,gzip notes-template
+Sauvegardes|Planifier|POST|cluster/backup|!schedule !storage !vmid mode=snapshot,suspend,stop compress=zstd,lzo,gzip enabled=0,1 prune-backups
+Sauvegardes|Modifier le planning|PUT|cluster/backup/:id|schedule storage vmid enabled=0,1 prune-backups
+Sauvegardes|Supprimer le planning|DELETE|cluster/backup/:id|
+Sauvegardes|Restaurer une VM|POST|nodes/:node/qemu|!vmid !archive storage unique=1,0
+Sauvegardes|Restaurer un LXC|POST|nodes/:node/lxc|!vmid !ostemplate storage restore@1
+Accès|Utilisateurs|GET|access/users|
+Accès|Ajouter un utilisateur|POST|access/users|!userid firstname lastname email groups enable=1,0 expire comment
+Accès|Modifier un utilisateur|PUT|access/users/:userid|firstname lastname email groups enable=1,0 expire comment
+Accès|Supprimer un utilisateur|DELETE|access/users/:userid|
+Accès|Groupes|GET|access/groups|
+Accès|Créer un groupe|POST|access/groups|!groupid comment
+Accès|Supprimer un groupe|DELETE|access/groups/:groupid|
+Accès|Rôles|GET|access/roles|
+Accès|Créer un rôle|POST|access/roles|!roleid !privs
+Accès|Modifier un rôle|PUT|access/roles/:roleid|!privs append=1,0
+Accès|Supprimer un rôle|DELETE|access/roles/:roleid|
+Accès|ACL|GET|access/acl|
+Accès|Accorder des permissions|PUT|access/acl|!path !roles users groups tokens propagate=1,0
+Accès|Retirer des permissions|PUT|access/acl|!path !roles users groups tokens delete@1
+Accès|Permissions effectives|GET|access/permissions|userid path
+Accès|Domaines|GET|access/domains|
+Accès|Jetons API|GET|access/users/:userid/token|
+Accès|Révoquer un jeton|DELETE|access/users/:userid/token/:tokenid|
+Pare-feu|Règles du datacenter|GET|cluster/firewall/rules|
+Pare-feu|Options|GET|cluster/firewall/options|
+Pare-feu|Modifier les options|PUT|cluster/firewall/options|enable=0,1 policy_in=ACCEPT,DROP,REJECT policy_out=ACCEPT,DROP,REJECT
+Pare-feu|Groupes|GET|cluster/firewall/groups|
+Pare-feu|Alias|GET|cluster/firewall/aliases|
+Pare-feu|Ensembles IP|GET|cluster/firewall/ipset|
+Pare-feu|Options du nœud|GET|nodes/:node/firewall/options|
+Pare-feu|Options VM|GET|nodes/:node/qemu/:guest/firewall/options|
+Pare-feu|Options LXC|GET|nodes/:node/lxc/:guest/firewall/options|
+Pare-feu|Créer un alias|POST|cluster/firewall/aliases|!name !cidr comment
+Pare-feu|Créer un groupe|POST|cluster/firewall/groups|!group comment
+Pare-feu|Créer un ensemble IP|POST|cluster/firewall/ipset|!name comment
+Pare-feu|Journal|GET|nodes/:node/firewall/log|start limit
+Pare-feu|Ajouter · datacenter|POST|cluster/firewall/rules|!type=in,out !action=ACCEPT,DROP,REJECT !enable=0,1 source dest proto dport sport iface comment
+Pare-feu|Modifier · datacenter|PUT|cluster/firewall/rules/:pos|!digest !type=in,out !action=ACCEPT,DROP,REJECT enable=0,1 source dest proto dport sport iface comment
+Pare-feu|Supprimer · datacenter|DELETE|cluster/firewall/rules/:pos|!digest
+Pare-feu|Règles · nœud|GET|nodes/:node/firewall/rules|
+Pare-feu|Ajouter · nœud|POST|nodes/:node/firewall/rules|!type=in,out !action=ACCEPT,DROP,REJECT !enable=0,1 source dest proto dport sport iface comment
+Pare-feu|Modifier · nœud|PUT|nodes/:node/firewall/rules/:pos|!digest !type=in,out !action=ACCEPT,DROP,REJECT enable=0,1 source dest proto dport sport iface comment
+Pare-feu|Supprimer · nœud|DELETE|nodes/:node/firewall/rules/:pos|!digest
+Pare-feu|Règles · VM|GET|nodes/:node/qemu/:guest/firewall/rules|
+Pare-feu|Ajouter · VM|POST|nodes/:node/qemu/:guest/firewall/rules|!type=in,out !action=ACCEPT,DROP,REJECT !enable=0,1 source dest proto dport sport iface comment
+Pare-feu|Modifier · VM|PUT|nodes/:node/qemu/:guest/firewall/rules/:pos|!digest !type=in,out !action=ACCEPT,DROP,REJECT enable=0,1 source dest proto dport sport iface comment
+Pare-feu|Supprimer · VM|DELETE|nodes/:node/qemu/:guest/firewall/rules/:pos|!digest
+Pare-feu|Règles · LXC|GET|nodes/:node/lxc/:guest/firewall/rules|
+Pare-feu|Ajouter · LXC|POST|nodes/:node/lxc/:guest/firewall/rules|!type=in,out !action=ACCEPT,DROP,REJECT !enable=0,1 source dest proto dport sport iface comment
+Pare-feu|Modifier · LXC|PUT|nodes/:node/lxc/:guest/firewall/rules/:pos|!digest !type=in,out !action=ACCEPT,DROP,REJECT enable=0,1 source dest proto dport sport iface comment
+Pare-feu|Supprimer · LXC|DELETE|nodes/:node/lxc/:guest/firewall/rules/:pos|!digest
+HA|État|GET|cluster/ha/status/current|
+HA|Ressources|GET|cluster/ha/resources|
+HA|Ajouter|POST|cluster/ha/resources|!sid state=started,stopped,disabled group max_restart max_relocate
+HA|Modifier|PUT|cluster/ha/resources/:sid|state=started,stopped,disabled group max_restart max_relocate
+HA|Migrer|POST|cluster/ha/resources/:sid/migrate|!node
+HA|Relocaliser|POST|cluster/ha/resources/:sid/relocate|!node
+HA|Retirer|DELETE|cluster/ha/resources/:sid|
+Réplication|Tâches|GET|cluster/replication|
+Réplication|Créer|POST|cluster/replication|!id !target schedule rate type@local
+Réplication|Modifier|PUT|cluster/replication/:id|schedule rate disable=0,1
+Réplication|Supprimer|DELETE|cluster/replication/:id|
+Réplication|État|GET|nodes/:node/replication|
+Réplication|Journal|GET|nodes/:node/replication/:id/log|start limit
+Réplication|Synchroniser|POST|nodes/:node/replication/:id/schedule_now|
+Ceph|État|GET|nodes/:node/ceph/status|
+Ceph|OSD|GET|nodes/:node/ceph/osd|
+Ceph|Moniteurs|GET|nodes/:node/ceph/mon|
+Ceph|Pools|GET|nodes/:node/ceph/pool|
+Ceph|Systèmes de fichiers|GET|nodes/:node/ceph/fs|
+Ceph|Configuration|GET|nodes/:node/ceph/cfg/db|
+Ceph|Santé du pool|GET|nodes/:node/ceph/pool/:name/status|
+Ceph|Créer un pool|POST|nodes/:node/ceph/pool|!name size min_size pg_num application=rbd,cephfs,rgw add_storages=0,1
+Ceph|Gestionnaires|GET|nodes/:node/ceph/mgr|
+Ceph|Serveurs de métadonnées|GET|nodes/:node/ceph/mds|
+Ceph|Journal|GET|nodes/:node/ceph/log|start limit
+Ceph|Arbre CRUSH|GET|nodes/:node/ceph/crush|
+Ceph|Règles CRUSH|GET|nodes/:node/ceph/rules|
+Ceph|Métadonnées OSD|GET|nodes/:node/ceph/osd/:osdid/metadata|
+Ceph|État d’un OSD|GET|nodes/:node/ceph/osd/:osdid|
+Ceph|Vérifier un OSD|POST|nodes/:node/ceph/osd/:osdid/scrub|deep=0,1
+Ceph|Réintégrer un OSD|POST|nodes/:node/ceph/osd/:osdid/in|
+Ceph|Sortir un OSD|POST|nodes/:node/ceph/osd/:osdid/out|
+Ceph|Modifier un pool|PUT|nodes/:node/ceph/pool/:name|size min_size pg_num pg_autoscale_mode=on,off,warn
+Ceph|Créer un moniteur|POST|nodes/:node/ceph/mon/:monid|mon-address
+Ceph|Créer un gestionnaire|POST|nodes/:node/ceph/mgr/:id|
+Mises à jour|Paquets disponibles|GET|nodes/:node/apt/update|
+Mises à jour|Actualiser les index|POST|nodes/:node/apt/update|
+Mises à jour|Dépôts|GET|nodes/:node/apt/repositories|
+Mises à jour|Versions|GET|nodes/:node/apt/versions|
+Mises à jour|Modifier un dépôt|PUT|nodes/:node/apt/repositories|!path !index !enabled=1,0 !digest
+Mises à jour|Ajouter un dépôt|POST|nodes/:node/apt/repositories|!handle !digest
+Mises à jour|Changements du paquet|GET|nodes/:node/apt/changelog|!name version
+Tâches|Historique|GET|nodes/:node/tasks|vmid userfilter typefilter errors=0,1 start limit
+Tâches|État|GET|nodes/:node/tasks/:upid/status|
+Tâches|Journal|GET|nodes/:node/tasks/:upid/log|start limit
+Tâches|Arrêter la tâche|DELETE|nodes/:node/tasks/:upid|
+Matériel|Périphériques PCI|GET|nodes/:node/hardware/pci|
+Matériel|Périphériques USB|GET|nodes/:node/hardware/usb|
+Matériel|Correspondances PCI|GET|cluster/mapping/pci|
+Matériel|Correspondances USB|GET|cluster/mapping/usb|
+Matériel|Créer une correspondance PCI|POST|cluster/mapping/pci|!id !map description
+Matériel|Créer une correspondance USB|POST|cluster/mapping/usb|!id !map description
+Matériel|Retirer une correspondance PCI|DELETE|cluster/mapping/pci/:id|
+Matériel|Retirer une correspondance USB|DELETE|cluster/mapping/usb/:id|
+Notifications|Cibles|GET|cluster/notifications/targets|
+Notifications|Destinations|GET|cluster/notifications/endpoints|
+Notifications|Règles|GET|cluster/notifications/matchers|
+Notifications|Configuration SMTP|GET|cluster/notifications/endpoints/smtp|
+Notifications|Sendmail|GET|cluster/notifications/endpoints/sendmail|
+Notifications|Tester une cible|POST|cluster/notifications/targets/:name/test|
