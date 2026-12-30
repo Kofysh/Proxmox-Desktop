@@ -1,4 +1,0 @@
-[workspace]
-members = ["app", "crates/desktop-platform", "crates/pve"]
-default-members = ["app"]
-resolver = "3"
