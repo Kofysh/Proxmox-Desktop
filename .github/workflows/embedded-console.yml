@@ -41,7 +41,7 @@ jobs:
         working-directory: .
     steps:
       - uses: actions/checkout@v5
-      - uses: actions/setup-python@v5
+      - uses: actions/setup-python@v7.1.0
         with:
           python-version: '3.12'
       - run: rustup update stable
@@ -72,7 +72,7 @@ jobs:
           xvfb-run -a dbus-run-session -- python tests/console_smoke.py target/release/proxmox-desktop "$fixture/cert.pem" "$fixture/key.pem"
       - name: Package portable build
         run: python installer/package.py ${{ matrix.platform }} target/release/${{ matrix.binary }} target/console-packages
-      - uses: actions/upload-artifact@v5
+      - uses: actions/upload-artifact@v7.0.2
         with:
           name: proxmox-desktop-embedded-console-${{ matrix.platform }}
           path: target/console-packages/*

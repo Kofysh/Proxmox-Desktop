@@ -20,7 +20,7 @@ jobs:
           sudo apt-get install -y xvfb x11-utils xauth xdotool imagemagick libgl1-mesa-dri libxkbcommon-x11-0 libxkbcommon-dev libwayland-dev libx11-dev
           rustup update stable
           rustup component add --toolchain stable rustfmt clippy
-      - uses: actions/cache@v4
+      - uses: actions/cache@v6.1.0
         with:
           path: |
             ~/.cargo/registry
@@ -28,7 +28,7 @@ jobs:
           key: preview-${{ runner.os }}-${{ hashFiles('Cargo.lock') }}
       - run: cargo +stable build --locked
       - run: xvfb-run -a -s '-screen 0 1600x1000x24' bash tests/capture.sh
-      - uses: actions/upload-artifact@v5
+      - uses: actions/upload-artifact@v7.0.2
         with:
           name: desktop-previews
           path: target/screens/*.png

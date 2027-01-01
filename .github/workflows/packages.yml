@@ -53,7 +53,7 @@ jobs:
         working-directory: .
     steps:
       - uses: actions/checkout@v5
-      - uses: actions/setup-python@v5
+      - uses: actions/setup-python@v7.1.0
         with:
           python-version: '3.12'
       - name: Select stable Rust
@@ -98,7 +98,7 @@ jobs:
         run: |
           bash installer/linux-packages.sh target/${{ matrix.target }}/release/proxmox-desktop target/packages
           bash installer/flatpak.sh target/${{ matrix.target }}/release/proxmox-desktop target/packages
-      - uses: actions/upload-artifact@v5
+      - uses: actions/upload-artifact@v7.0.2
         with:
           name: proxmox-desktop-${{ matrix.platform }}
           path: target/packages/*
