@@ -5,7 +5,7 @@ pkgdesc='Native Rust client for Proxmox VE'
 arch=('x86_64' 'aarch64')
 url='https://github.com/Kofysh/Proxmox-Desktop'
 license=('MIT')
-depends=('glibc' 'gcc-libs' 'libglvnd' 'libxkbcommon' 'libx11' 'wayland' 'xdg-utils')
+depends=('glibc' 'gcc-libs' 'libglvnd' 'libxkbcommon' 'libx11' 'wayland' 'gtk3' 'webkit2gtk-4.1')
 optdepends=('libsecret: system keyring' 'libnotify: task notifications')
 provides=("proxmox-desktop=$pkgver")
 conflicts=('proxmox-desktop')

@@ -70,10 +70,3 @@ jobs:
           sudo install -m 0644 "$fixture/ca.crt" "$ca"
           sudo update-ca-certificates
           xvfb-run -a dbus-run-session -- python tests/console_smoke.py target/release/proxmox-desktop "$fixture/cert.pem" "$fixture/key.pem"
-      - name: Package portable build
-        run: python installer/package.py ${{ matrix.platform }} target/release/${{ matrix.binary }} target/console-packages
-      - uses: actions/upload-artifact@v7.0.2
-        with:
-          name: proxmox-desktop-embedded-console-${{ matrix.platform }}
-          path: target/console-packages/*
-          if-no-files-found: error

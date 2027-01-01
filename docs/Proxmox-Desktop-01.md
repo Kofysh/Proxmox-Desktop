@@ -6,7 +6,7 @@
 
 Sur Windows x64, choisissez le programme d’installation par utilisateur ou le ZIP portable. Sur Windows ARM64, utilisez le ZIP ARM64. Linux propose Flatpak, les paquets DEB, RPM et Arch, ainsi que l’archive portable x64 ou ARM64. Vérifiez le fichier téléchargé avec SHA256SUMS avant installation.
 
-Les archives x64 portant la mention « embedded » intègrent les consoles via WebView2 sous Windows ou GTK 3 et WebKitGTK 4.1 sous Linux. Les autres paquets ouvrent les consoles dans le navigateur. Dans les deux éditions, les écrans d’administration utilisent directement l’API Proxmox VE.
+Tous les paquets intègrent les consoles via WebView2 sous Windows ou GTK 3 et WebKitGTK 4.1 sous Linux, sans ouvrir de navigateur externe. Les écrans d’administration utilisent directement l’API Proxmox VE.
 
 ## Première connexion
 

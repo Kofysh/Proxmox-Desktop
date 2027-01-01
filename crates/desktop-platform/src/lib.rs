@@ -1,7 +1,7 @@
 mod credentials;
 pub use credentials::CredentialId;
 
-use std::{fmt, io};
+use std::fmt;
 use url::{Host, Url};
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -14,36 +14,17 @@ pub enum ConsoleKind {
 #[derive(Debug)]
 pub enum Error {
     InvalidOrigin,
-    BrowserLaunch(io::Error),
 }
 
 impl fmt::Display for Error {
     fn fmt(&self, formatter: &mut fmt::Formatter<'_>) -> fmt::Result {
         match self {
             Self::InvalidOrigin => formatter.write_str("Expected a Proxmox HTTP(S) origin"),
-            Self::BrowserLaunch(error) => {
-                write!(formatter, "Could not open the default browser: {error}")
-            }
         }
     }
 }
 
-impl std::error::Error for Error {
-    fn source(&self) -> Option<&(dyn std::error::Error + 'static)> {
-        match self {
-            Self::InvalidOrigin => None,
-            Self::BrowserLaunch(error) => Some(error),
-        }
-    }
-}
-
-/// Opens the guest's Proxmox console using the default browser's own session.
-///
-/// `base` must be an HTTP(S) origin, optionally followed by a single slash.
-pub fn open_console(base: &str, node: &str, id: u64, kind: ConsoleKind) -> Result<(), Error> {
-    let url = console_url(base, node, id, kind)?;
-    open_browser(url.as_str()).map_err(Error::BrowserLaunch)
-}
+impl std::error::Error for Error {}
 
 pub fn console_url(base: &str, node: &str, id: u64, kind: ConsoleKind) -> Result<Url, Error> {
     let (scheme, rest) = base.split_once("://").ok_or(Error::InvalidOrigin)?;
@@ -81,58 +62,6 @@ pub fn console_url(base: &str, node: &str, id: u64, kind: ConsoleKind) -> Result
     }
     url.query_pairs_mut().append_pair("node", node);
     Ok(url)
-}
-
-#[cfg(windows)]
-fn open_browser(url: &str) -> io::Result<()> {
-    use std::ptr::null;
-    use windows_sys::Win32::UI::Shell::ShellExecuteW;
-    use windows_sys::Win32::UI::WindowsAndMessaging::SW_SHOWNORMAL;
-
-    let wide_url: Vec<u16> = url.encode_utf16().chain([0]).collect();
-    // SAFETY: wide_url is NUL-terminated and lives through the call.
-    // Null optional arguments select the registered default action for the URL.
-    let result = unsafe {
-        ShellExecuteW(
-            std::ptr::null_mut(),
-            null(),
-            wide_url.as_ptr(),
-            null(),
-            null(),
-            SW_SHOWNORMAL,
-        )
-    };
-    if result as isize > 32 {
-        Ok(())
-    } else {
-        Err(io::Error::other(format!(
-            "ShellExecuteW returned {}",
-            result as isize
-        )))
-    }
-}
-
-#[cfg(any(target_os = "linux", target_os = "macos"))]
-fn open_browser(url: &str) -> io::Result<()> {
-    #[cfg(target_os = "linux")]
-    let launcher = "xdg-open";
-    #[cfg(target_os = "macos")]
-    let launcher = "open";
-
-    let status = std::process::Command::new(launcher).arg(url).status()?;
-    if status.success() {
-        Ok(())
-    } else {
-        Err(io::Error::other(format!("{launcher} exited with {status}")))
-    }
-}
-
-#[cfg(not(any(windows, target_os = "linux", target_os = "macos")))]
-fn open_browser(_url: &str) -> io::Result<()> {
-    Err(io::Error::new(
-        io::ErrorKind::Unsupported,
-        "No default browser launcher for this platform",
-    ))
 }
 
 #[cfg(test)]

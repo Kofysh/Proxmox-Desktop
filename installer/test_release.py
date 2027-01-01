@@ -13,19 +13,18 @@ class ReleaseTests(unittest.TestCase):
             dest = Path(root) / "out"
             for arch in ("x64", "arm64"):
                 for os, suffix in (("linux", "tar.gz"), ("windows", "zip")):
-                    for variant in (["", "embedded-console-"] if arch == "x64" else [""]):
-                        folder = source / f"proxmox-desktop-{variant}{os}-{arch}"
-                        folder.mkdir(parents=True)
-                        formats = [suffix]
-                        if os == "linux" and not variant:
-                            formats += ["flatpak", "deb", "rpm", "pkg.tar.zst"]
-                        for ext in formats:
-                            (folder / f"proxmox-desktop-{version}-{os}-{arch}.{ext}").write_text(folder.name)
+                    folder = source / f"proxmox-desktop-{os}-{arch}"
+                    folder.mkdir(parents=True)
+                    formats = [suffix]
+                    if os == "linux":
+                        formats += ["flatpak", "deb", "rpm", "pkg.tar.zst"]
+                    for ext in formats:
+                        (folder / f"proxmox-desktop-{version}-{os}-{arch}.{ext}").write_text(folder.name)
             installer = source / "proxmox-desktop-windows-x64" / f"proxmox-desktop-{version}-setup-win-x64.exe"
             installer.write_bytes(b"fixture")
             with self.assertRaises(ValueError):
                 assemble(source, dest, "v1.0")
             assemble(source, dest, "v" + version)
-            self.assertEqual(len((dest / "SHA256SUMS").read_text().splitlines()), 16)
+            self.assertEqual(len((dest / "SHA256SUMS").read_text().splitlines()), 14)
             for arch in ("x64", "arm64"):
                 self.assertIn(digest(dest / f"proxmox-desktop-{version}-linux-{arch}.tar.gz"), (dest / "PKGBUILD").read_text())

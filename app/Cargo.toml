@@ -1,6 +1,6 @@
 [package]
 name = "proxmox-desktop"
-version = "0.1.3"
+version = "0.1.4"
 edition = "2024"
 
 [dependencies]
@@ -14,6 +14,7 @@ desktop_platform = { package = "desktop-platform", path = "../crates/desktop-pla
 url = "2"
 
 [features]
+default = ["embedded-console"]
 embedded-console = ["dep:wry", "dep:tao"]
 
 [target.'cfg(any(windows, target_os = "linux"))'.dependencies]

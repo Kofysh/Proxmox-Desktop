@@ -114,14 +114,14 @@ fn api_kind(key: &GuestKey) -> MachineKind {
 impl Desktop {
     pub fn management_actions(&mut self, ui: &mut egui::Ui) {
         if self.inventory.is_none() { return; }
-        if ui.add_sized([ui.available_width(), 32.0], egui::Button::new(crate::language::tr("All servers")).selected(self.management.dashboard)).clicked() {
+        if ui.add_sized([ui.available_width(), 32.0], egui::Button::new(crate::language::tr("All servers")).frame(false).selected(self.management.dashboard)).clicked() {
             self.management.dashboard = !self.management.dashboard;
         }
         if self.session.is_some() {
-            if ui.add_sized([ui.available_width(), 32.0], egui::Button::new("Proxmox Backup Server").selected(self.pbs_open)).clicked() {
+            if ui.add_sized([ui.available_width(), 32.0], egui::Button::new("Proxmox Backup Server").frame(false).selected(self.pbs_open)).clicked() {
                 self.pbs_open = !self.pbs_open;
             }
-            if ui.add_sized([ui.available_width(), 32.0], egui::Button::new(crate::language::tr("Guest operations")).selected(self.management.tools)).clicked() {
+            if ui.add_sized([ui.available_width(), 32.0], egui::Button::new(crate::language::tr("Guest operations")).frame(false).selected(self.management.tools)).clicked() {
                 self.management.tools = !self.management.tools;
             }
         }

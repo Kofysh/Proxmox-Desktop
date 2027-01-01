@@ -1,6 +1,4 @@
 use desktop_platform::ConsoleKind;
-#[cfg(not(all(feature = "embedded-console", any(windows, target_os = "linux"))))]
-use desktop_platform::open_console;
 use pve::{Client, Error, Inventory, LoginOutcome, MachineKind, PowerAction, TaskStatus, Topology, TotpChallenge};
 use url::Url;
 
@@ -197,8 +195,6 @@ pub enum Response {
     PowerAccepted(String),
     SnapshotNames(GuestKey, String, Vec<String>),
     ActivityRefreshed(Vec<TaskUpdate>),
-    #[cfg(not(all(feature = "embedded-console", any(windows, target_os = "linux"))))]
-    ConsoleOpened,
     #[cfg(all(feature = "embedded-console", any(windows, target_os = "linux")))]
     Viewer(crate::console_window::Viewer),
     Failed(&'static str),
@@ -395,9 +391,9 @@ impl Session {
             }
         }
         #[cfg(not(all(feature = "embedded-console", any(windows, target_os = "linux"))))]
-        match open_console(&self.base, node, id, kind) {
-            Ok(()) => Response::ConsoleOpened,
-            Err(_) => Response::Failed("Could not open the console in your browser."),
+        {
+            let _ = (node, id, kind);
+            Response::Failed("Integrated consoles are unavailable in this build.")
         }
     }
 

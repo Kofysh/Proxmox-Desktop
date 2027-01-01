@@ -42,9 +42,9 @@ Select **Administration** in the Rust client to manage the active server through
 
 Private and self-signed Proxmox certificates can be approved in the desktop client using their SHA-256 fingerprint. The application rejects a changed certificate until you independently verify and approve it.
 
-[Guide 0.1.3 en français](docs/Proxmox-Desktop-01.md) · [Wiki](https://github.com/Kofysh/Proxmox-Desktop/wiki) · [Available operations](crates/pve/src/admin.txt) · [Development builds](https://github.com/Kofysh/Proxmox-Desktop/actions/workflows/packages.yml)
+[Guide 0.1.4 en français](docs/Proxmox-Desktop-01.md) · [Wiki](https://github.com/Kofysh/Proxmox-Desktop/wiki) · [Available operations](crates/pve/src/admin.txt) · [Development builds](https://github.com/Kofysh/Proxmox-Desktop/actions/workflows/packages.yml)
 
-## Windows and Linux 0.1.3
+## Windows and Linux 0.1.4
 
 **[Windows and Linux downloads](https://github.com/Kofysh/Proxmox-Desktop/releases)** · [Installation guide](docs/installation.md)
 
@@ -66,7 +66,7 @@ cargo test --locked --workspace
 cargo run --locked -- --demo --administration
 ```
 
-The demo uses sample inventory. The optional embedded console requires WebView2 on Windows or WebKitGTK on Linux.
+The demo uses sample inventory. All standard packages include the integrated noVNC, LXC and host console windows. They require WebView2 on Windows or GTK 3 and WebKitGTK 4.1 on Linux. No external browser is launched. The console engine validates HTTPS certificates independently of the desktop API client.
 
 ## License
 

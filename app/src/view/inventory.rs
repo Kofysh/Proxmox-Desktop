@@ -402,8 +402,8 @@ impl Desktop {
             ui.horizontal_wrapped(|ui| {
                 if ui
                     .add_enabled(
-                        self.work.is_none(),
-                        primary(if cfg!(all(feature = "embedded-console", any(windows, target_os = "linux"))) { crate::language::tr("Open console") } else { crate::language::tr("Open console  ↗") }).min_size(egui::vec2(ui.available_width(), 35.0)),
+                        self.work.is_none() && !crate::preferences::readonly(),
+                        primary(crate::language::tr("Open console")).min_size(egui::vec2(ui.available_width(), 35.0)),
                     )
                     .clicked()
                 {

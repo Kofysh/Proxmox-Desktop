@@ -13,7 +13,7 @@ esac
 
 installer=$(cd "$(dirname "$0")" && pwd)
 app=io.github.Kofysh.ProxmoxDesktop
-runtime=26.08
+runtime=50
 version=$(python3 -c 'import sys,tomllib; print(tomllib.load(open(sys.argv[1],"rb"))["package"]["version"])' "$installer/../app/Cargo.toml")
 mkdir -p "$2"
 stage=$(mktemp -d)
@@ -35,8 +35,8 @@ done
 cat > "$build/metadata" <<META
 [Application]
 name=$app
-runtime=org.freedesktop.Platform/$arch/$runtime
-sdk=org.freedesktop.Sdk/$arch/$runtime
+runtime=org.gnome.Platform/$arch/$runtime
+sdk=org.gnome.Sdk/$arch/$runtime
 META
 flatpak build-finish --command=proxmox-desktop --share=network --share=ipc \
     --talk-name=org.freedesktop.secrets --socket=wayland --socket=fallback-x11 --device=dri "$build"

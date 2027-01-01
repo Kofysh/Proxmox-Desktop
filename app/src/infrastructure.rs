@@ -99,52 +99,76 @@ fn membership_plot(ui: &mut Ui, hosts: &[(String, String)]) {
     });
 }
 
-fn host_guests(ui: &mut Ui, guests: &[&Guest], expanded: bool) -> Option<crate::GuestKey> {
+fn host_guests(
+    ui: &mut Ui,
+    guests: &[&Guest],
+    expanded: bool,
+    console_ready: bool,
+) -> (Option<crate::GuestKey>, Option<(String, crate::GuestKey)>) {
     let mut selected = None;
-    let label = host_count_label(guests.len(), crate::language::tr("guest"), crate::language::tr("guests"));
+    let mut console = None;
+    let label = host_count_label(guests.len(), crate::tr("guest"), crate::tr("guests"));
     egui::CollapsingHeader::new(label)
         .id_salt("guests")
         .default_open(expanded)
         .show(ui, |ui| {
-            let wide = ui.available_width() >= 540.0;
+            let wide = ui.available_width() >= 660.0;
+            let name_width = (ui.available_width() - 390.0).max(100.0);
+            let row = |ui: &mut Ui, id: &str, name: &str, status: Option<&str>| {
+                ui.add_sized([100.0, 30.0], egui::Label::new(id).truncate());
+                ui.add_sized([name_width, 30.0], egui::Label::new(name).truncate()).on_hover_text(name);
+                ui.allocate_ui_with_layout(
+                    egui::vec2(100.0, 30.0),
+                    egui::Layout::left_to_right(egui::Align::Center),
+                    |ui| {
+                        if let Some(status) = status { state(ui, status); }
+                        else { muted(ui, crate::tr("Status")); }
+                    },
+                );
+            };
             if wide {
-                ui.columns(4, |cols| {
-                    for (col, title) in cols.iter_mut().zip(["ID", "Name", "Status", "Actions"]) {
-                        col.label(RichText::new(crate::language::tr(title)).color(muted_ink()).strong());
-                    }
+                ui.horizontal(|ui| {
+                    row(ui, crate::tr("ID"), crate::tr("Name"), None);
+                    muted(ui, crate::tr("Actions"));
                 });
                 ui.separator();
             }
             for (idx, guest) in guests.iter().enumerate() {
                 ui.push_id((guest.key.kind.label(), guest.key.id), |ui| {
-                    let frame = egui::Frame::NONE
+                    egui::Frame::NONE
                         .fill(if idx % 2 == 0 { charcoal() } else { dark_card() })
-                        .corner_radius(5)
-                        .inner_margin(egui::Margin::symmetric(8, 3));
-                    frame.show(ui, |ui| {
-                        ui.set_width(ui.available_width());
-                        if wide {
-                            ui.columns(4, |cols| {
-                                cols[0].label(RichText::new(format!("{} {}", guest.key.kind.label(), guest.key.id)).monospace().size(12.0));
-                                cols[1].add(egui::Label::new(guest.title()).truncate()).on_hover_text(guest.title());
-                                state(&mut cols[2], &guest.status);
-                                if cols[3].button(crate::tr("Details")).clicked() {
+                        .corner_radius(6)
+                        .inner_margin(egui::Margin::symmetric(8, 4))
+                        .show(ui, |ui| {
+                            ui.set_width(ui.available_width());
+                            let mut actions = |ui: &mut Ui| {
+                                let ready = console_ready && guest.status.eq_ignore_ascii_case("running");
+                                if ui.add_enabled(ready, egui::Button::new(crate::tr("Console"))).clicked() {
+                                    console = Some((guest.node.clone(), guest.key.clone()));
+                                }
+                                if ui.button(crate::tr("Details")).clicked() {
                                     selected = Some(guest.key.clone());
                                 }
-                            });
-                        } else {
-                            ui.horizontal_wrapped(|ui| {
-                                ui.label(RichText::new(format!("{} {}", guest.key.kind.label(), guest.key.id)).monospace());
-                                ui.label(guest.title());
-                                state(ui, &guest.status);
-                                if ui.button(crate::language::tr("Details")).clicked() { selected = Some(guest.key.clone()); }
-                            });
-                        }
-                    });
+                            };
+                            let id = format!("{} {}", guest.key.kind.label(), guest.key.id);
+                            if wide {
+                                ui.horizontal(|ui| {
+                                    row(ui, &id, guest.title(), Some(&guest.status));
+                                    actions(ui);
+                                });
+                            } else {
+                                ui.horizontal_wrapped(|ui| {
+                                    ui.label(RichText::new(id).monospace().size(12.0));
+                                    ui.label(guest.title());
+                                    state(ui, &guest.status);
+                                    actions(ui);
+                                });
+                            }
+                        });
                 });
             }
         });
-    selected
+    (selected, console)
 }
 
 impl Desktop {
@@ -152,6 +176,8 @@ impl Desktop {
         let snapshot = self.inventory.as_ref().expect("connected workspace");
         let mut selected = None;
         let mut terminal = None;
+        let mut console = None;
+        let console_ready = self.session.is_some() && self.work.is_none() && !crate::preferences::readonly();
         egui::ScrollArea::vertical()
             .id_salt("infrastructure_hosts")
             .auto_shrink([false, false])
@@ -234,11 +260,9 @@ impl Desktop {
                             }
                             if !guests.is_empty() {
                                 ui.separator();
-                                if let Some(key) =
-                                    host_guests(ui, guests, standalone)
-                                {
-                                    selected = Some(key);
-                                }
+                                let (details, viewer) = host_guests(ui, guests, standalone, console_ready);
+                                if details.is_some() { selected = details; }
+                                if viewer.is_some() { console = viewer; }
                             }
                         })
                     });
@@ -246,6 +270,9 @@ impl Desktop {
             });
         if let Some(node) = terminal && let Some(session) = self.session.clone() {
             self.start_work(ui.ctx(), crate::WorkKind::Console, "Opening terminal…", move || session.terminal(&node));
+        }
+        if let Some((node, key)) = console {
+            self.console(ui.ctx(), node, key);
         }
         if let Some(key) = selected {
             self.search.clear();

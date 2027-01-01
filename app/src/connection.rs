@@ -1,16 +1,167 @@
 use super::*;
 use crate::{KeyringAction, WorkKind, backend, preferences, tr};
-use egui::{vec2, Stroke};
+use egui::{Align2, Pos2, Rect, Shape, Stroke, pos2, vec2};
+
+fn rack_print(ui: &mut Ui, rect: Rect) {
+    let painter = ui.painter_at(rect);
+    let ink = Color32::from_rgb(47, 36, 26);
+    let shadow = Color32::from_rgb(92, 58, 37);
+    let copper = Color32::from_rgb(232, 116, 61);
+    let lit = Color32::from_rgb(255, 179, 114);
+    let hairline = Color32::from_rgb(219, 111, 59);
+    painter.rect_filled(rect, 18, Color32::from_rgb(255,133,77));
+
+    let inset = (rect.width() * 0.072).clamp(18.0, 44.0);
+    let logo_rect = Rect::from_min_size(rect.left_top() + vec2(inset, inset), vec2(52.0, 52.0));
+    let texture = logo_texture(ui);
+    painter.image(texture.id(), logo_rect, Rect::from_min_max(pos2(0.0, 0.0), pos2(1.0, 1.0)), Color32::WHITE);
+
+    let center = pos2(rect.center().x, rect.top() + rect.height() * 0.43);
+    let scale = (rect.width() / 382.0).min(rect.height() / 510.0);
+    let project = |x: f32, y: f32, z: f32| center + vec2(x - y, (x + y) * 0.48 - z) * scale;
+    let line = |a: Pos2, b: Pos2, width: f32, color| {
+        painter.line_segment([a, b], Stroke::new(width * scale, color));
+    };
+    let face = |points: [Pos2; 4], fill| {
+        painter.add(Shape::convex_polygon(
+            points.to_vec(),
+            fill,
+            Stroke::new(1.4 * scale, ink),
+        ));
+    };
+
+    // Ground-plane grid and registration marks use the same vanishing axes as the racks.
+    for n in -4..=4 {
+        let offset = n as f32 * 28.0;
+        line(
+            project(offset, -112.0, -64.0),
+            project(offset, 112.0, -64.0),
+            0.6,
+            hairline,
+        );
+        line(
+            project(-112.0, offset, -64.0),
+            project(112.0, offset, -64.0),
+            0.6,
+            hairline,
+        );
+    }
+    let side = 64.0;
+    for (x, y) in [(-side, -side), (-side, side), (side, -side), (side, side)] {
+        for z in (-62..75).step_by(7) {
+            line(
+                project(x, y, z as f32),
+                project(x, y, z as f32 + 2.0),
+                1.0,
+                shadow,
+            );
+        }
+    }
+
+    for z in [-40.0_f32, 6.0, 52.0] {
+        let p = |x, y, h: f32| project(x, y, z + h);
+        let thickness = 14.0;
+        let (back, right, front, left) = (
+            p(-side, -side, 0.0),
+            p(side, -side, 0.0),
+            p(side, side, 0.0),
+            p(-side, side, 0.0),
+        );
+        face(
+            [
+                left,
+                front,
+                p(side, side, -thickness),
+                p(-side, side, -thickness),
+            ],
+            ink,
+        );
+        face(
+            [
+                front,
+                right,
+                p(side, -side, -thickness),
+                p(side, side, -thickness),
+            ],
+            shadow,
+        );
+        face([back, right, front, left], lit);
+        // Inset vent panel, drive bays and activity LEDs on each chassis.
+        face(
+            [
+                p(-43.0, -40.0, 0.0),
+                p(27.0, -40.0, 0.0),
+                p(27.0, 34.0, 0.0),
+                p(-43.0, 34.0, 0.0),
+            ],
+            copper,
+        );
+        for x in (-36..26).step_by(7) {
+            line(p(x as f32, -33.0, 0.0), p(x as f32, 27.0, 0.0), 1.4, ink);
+        }
+        for x in [-51.0, -23.0, 5.0] {
+            line(p(x, side, -6.0), p(x + 20.0, side, -6.0), 2.0, lit);
+        }
+        for y in (-48..50).step_by(9) {
+            line(
+                p(side, y as f32, -4.0),
+                p(side, y as f32, -10.0),
+                1.4,
+                copper,
+            );
+        }
+        painter.circle_filled(p(52.0, side, -7.0), 1.7 * scale, lit);
+        for x in [-53.0, 53.0] {
+            for y in [-52.0, 52.0] {
+                painter.circle_filled(p(x, y, 0.0), 1.5 * scale, ink);
+            }
+        }
+    }
+    let right = rect.right() - inset;
+    let top = rect.top() + inset + 9.0;
+    painter.line_segment(
+        [pos2(right - 7.0, top), pos2(right + 7.0, top)],
+        Stroke::new(1.0_f32, ink),
+    );
+    painter.line_segment(
+        [pos2(right, top - 7.0), pos2(right, top + 7.0)],
+        Stroke::new(1.0_f32, ink),
+    );
+
+    let font_size = (rect.width() * 0.132)
+        .clamp(40.0, 76.0)
+        .min(rect.height() * 0.12);
+    let wordmark = display("Proxmox\nDesktop", font_size)
+        .color(ink)
+        .line_height(Some(font_size * 0.96));
+    let galley = egui::WidgetText::from(wordmark).into_galley(
+        ui,
+        Some(egui::TextWrapMode::Extend),
+        rect.width() - inset * 2.0,
+        egui::FontSelection::Default,
+    );
+    let bounds =
+        Align2::LEFT_BOTTOM.anchor_size(rect.left_bottom() + vec2(inset, -inset), galley.size());
+    painter.galley(bounds.min, galley, ink);
+}
+
 
 impl Desktop {
     pub(crate) fn connection(&mut self, ui: &mut Ui) {
         egui::Frame::new().inner_margin(18).show(ui, |ui| {
             let width = ui.available_width();
             let height = ui.available_height();
-            let form_width = width.min(460.0);
+            let wide = width >= 800.0 && height >= 450.0;
+            let poster_width = if wide { width * 0.45 } else { 0.0 };
+            let form_area = width - poster_width;
+            let form_width = (form_area - if wide { 42.0 } else { 0.0 }).clamp(1.0, 460.0);
             ui.horizontal_top(|ui| {
                 ui.spacing_mut().item_spacing.x = 0.0;
-                ui.add_space(((width - form_width) * 0.5).max(0.0));
+                if wide {
+                    let (rect, _) = ui.allocate_exact_size(vec2(poster_width, height), egui::Sense::hover());
+                    rack_print(ui, rect);
+                }
+                ui.add_space(((form_area - form_width) * 0.5).max(0.0));
                 ui.vertical(|ui| {
                     ui.set_width(form_width);
                     egui::ScrollArea::vertical().id_salt("connection_form_scroll")
@@ -26,11 +177,13 @@ impl Desktop {
                                 .show(ui, |ui| {
                                     ui.set_width(ui.available_width());
                                     ui.spacing_mut().item_spacing = vec2(9.0, 7.0);
-                                    ui.vertical_centered(|ui| {
-                                        logo(ui, 66.0);
-                                        ui.label(display("Proxmox Desktop", 25.0));
-                                    });
-                                    ui.add_space(12.0);
+                                    if !wide {
+                                        ui.vertical_centered(|ui| {
+                                            logo(ui, 52.0);
+                                            ui.label(display("Proxmox Desktop", 25.0));
+                                        });
+                                        ui.add_space(10.0);
+                                    }
                                     if self.certificate_review.is_some() {
                                         self.certificate_form(ui);
                                     } else if self.second_factor.is_some() {

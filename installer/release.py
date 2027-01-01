@@ -23,8 +23,6 @@ def assemble(source, dest, tag):
             if not path.is_file() or path.name == "SHA256SUMS":
                 continue
             name = path.name
-            if "embedded-console" in folder.name:
-                name = name.replace("-linux-", "-embedded-linux-").replace("-windows-", "-embedded-windows-")
             if not re.fullmatch(r"proxmox-desktop[-_][a-zA-Z0-9._-]+", name) or (dest / name).exists():
                 raise ValueError("Unexpected or duplicate package: " + name)
             shutil.copyfile(path, dest / name)
@@ -32,7 +30,7 @@ def assemble(source, dest, tag):
         for suffix in [f"windows-{arch}.zip",f"linux-{arch}.tar.gz",f"linux-{arch}.flatpak"]:
             if not (dest / f"proxmox-desktop-{version}-{suffix}").is_file():
                 raise ValueError("Missing " + suffix)
-    for suffix in ["embedded-linux-x64.tar.gz", "embedded-windows-x64.zip", "setup-win-x64.exe"]:
+    for suffix in ["setup-win-x64.exe"]:
         if not (dest / f"proxmox-desktop-{version}-{suffix}").is_file():
             raise ValueError("Missing " + suffix)
     for suffix in ["deb", "rpm", "pkg.tar.zst"]:

@@ -29,10 +29,10 @@ Si le certificat est renouvelé ou remplacé, la connexion est bloquée jusqu’
 
 ## Installer sous Linux
 
-Pour un bureau Linux x86-64 ou ARM64 avec Flatpak, téléchargez le fichier `.flatpak` et lancez les commandes suivantes dans le dossier du téléchargement. Le premier lancement nécessite le runtime Freedesktop 26.08, que Flatpak peut télécharger depuis Flathub.
+Pour un bureau Linux x86-64 ou ARM64 avec Flatpak, téléchargez le fichier `.flatpak` et lancez les commandes suivantes dans le dossier du téléchargement. Le premier lancement nécessite le runtime GNOME 50, que Flatpak peut télécharger depuis Flathub.
 
 ```sh
-flatpak install --user ./proxmox-desktop-0.1.3-linux-x64.flatpak
+flatpak install --user ./proxmox-desktop-0.1.4-linux-x64.flatpak
 flatpak run io.github.Kofysh.ProxmoxDesktop
 ```
 
@@ -40,7 +40,7 @@ Des paquets natifs sont également disponibles pour Debian et Ubuntu (`.deb`), F
 
 ## Lancer la version portable
 
-Pour ARM64, remplacez `x64` par `arm64` dans les noms de fichiers, y compris pour Flatpak. Les archives portables x64 sont `proxmox-desktop-0.1.3-windows-x64.zip` et `proxmox-desktop-0.1.3-linux-x64.tar.gz`.
+Pour ARM64, remplacez `x64` par `arm64` dans les noms de fichiers, y compris pour Flatpak. Les archives portables x64 sont `proxmox-desktop-0.1.4-windows-x64.zip` et `proxmox-desktop-0.1.4-linux-x64.tar.gz`.
 
 - **Windows x64 ou ARM64** — extrayez le ZIP puis ouvrez `proxmox-desktop.exe`.
 - **Linux x86-64 ou ARM64** — extrayez le fichier `.tar.gz`, ouvrez le dossier extrait et lancez `./proxmox-desktop` dans une session graphique X11 ou Wayland avec OpenGL.
@@ -81,14 +81,7 @@ trousseau. Le Flatpak inclut `secret-tool` et demande accès à `org.freedesktop
 L'inventaire réunit les VM QEMU et les conteneurs LXC. La vue Cluster dépend de
 l'appartenance signalée par Proxmox, même si le cluster ne comporte qu'un nœud.
 Le mode démo charge un inventaire fictif et ne contacte aucun serveur.
-Le build standard ouvre les consoles noVNC (VM) et xterm.js (LXC) dans le
-navigateur. Le build expérimental avec `cargo run --locked --features embedded-console`
-ouvre une fenêtre WebView privée, sous Windows (WebView2) et Linux (GTK 3 et
-WebKitGTK 4.1). Une session par mot de passe utilise son ticket en mémoire ;
-une session par jeton API nécessite une connexion dans la fenêtre WebView.
-Le certificat doit être approuvé par le moteur WebView. Les fenêtres intégrées se ferment à la déconnexion. Le menu **Host terminal** ouvre le shell du nœud choisi. Les archives portables
-x64 avec cette fonctionnalité sont produites par le workflow **Embedded
-console** ; les paquets standard (dont Flatpak) ne changent pas. Le suivi d'activité concerne les commandes de démarrage,
+Les paquets standard incluent les consoles noVNC (VM), xterm.js (LXC) et le shell des nœuds dans des fenêtres intégrées à Proxmox Desktop, sans navigateur externe. Windows nécessite WebView2 ; Linux nécessite GTK 3 et WebKitGTK 4.1. Une session par mot de passe utilise son ticket en mémoire ; une session par jeton API nécessite une connexion dans la fenêtre intégrée. Le moteur WebView vérifie le certificat indépendamment du client API : une autorité privée doit aussi être approuvée par le moteur WebView. Les fenêtres intégrées se ferment à la déconnexion. Le suivi d'activité concerne les commandes de démarrage,
 d'arrêt et de redémarrage lancées depuis l'application.
 
 L'inventaire s'actualise automatiquement toutes les 15 secondes et les tâches

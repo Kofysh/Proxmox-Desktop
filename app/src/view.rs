@@ -138,10 +138,10 @@ fn muted(ui: &mut Ui, text: impl Into<String>) {
     ui.label(RichText::new(text).color(muted_ink()));
 }
 
-fn logo(ui: &mut Ui, size: f32) {
+fn logo_texture(ui: &Ui) -> egui::TextureHandle {
     let id = egui::Id::new("proxmox_desktop_brand");
     let cached = ui.ctx().data_mut(|data| data.get_temp::<egui::TextureHandle>(id));
-    let texture = cached.unwrap_or_else(|| {
+    cached.unwrap_or_else(|| {
         let icon = crate::app_icon();
         let image = egui::ColorImage::from_rgba_unmultiplied(
             [icon.width as usize, icon.height as usize], &icon.rgba,
@@ -149,7 +149,11 @@ fn logo(ui: &mut Ui, size: f32) {
         let texture = ui.ctx().load_texture("proxmox-desktop-logo", image, egui::TextureOptions::LINEAR);
         ui.ctx().data_mut(|data| data.insert_temp(id, texture.clone()));
         texture
-    });
+    })
+}
+
+fn logo(ui: &mut Ui, size: f32) {
+    let texture = logo_texture(ui);
     ui.image((texture.id(), egui::vec2(size, size)));
 }
 

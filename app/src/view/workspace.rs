@@ -285,7 +285,7 @@ impl Desktop {
                         ui.painter().circle_filled(r.center(), 3., if self.demo { coral() } else { emerald() });
                         ui.add(egui::Label::new(RichText::new(session).size(12.0)).truncate()).on_hover_text(session);
                     });
-                    if ui.add_sized([ui.available_width(), 30.0], egui::Button::new(crate::language::tr("Settings"))).clicked() {
+                    if ui.add_sized([ui.available_width(), 30.0], egui::Button::new(crate::language::tr("Settings")).frame(false)).clicked() {
                         self.settings_open = true;
                     }
                     disconnect(ui, self);
@@ -293,7 +293,14 @@ impl Desktop {
             if self.inventory.is_none() { return; }
             brand(ui);
             ui.add_space(8.0);
-            self.server_menu(ui);
+            egui::Frame::new().fill(dark_card()).corner_radius(8).inner_margin(8).show(ui, |ui| {
+                ui.set_width(ui.available_width());
+                let name = self.workspace_label();
+                ui.add(egui::Label::new(RichText::new(&name).size(12.0).strong()).truncate()).on_hover_text(name);
+                if self.session.is_some() || !self.parked.is_empty() {
+                    self.server_list(ui);
+                }
+            });
             if self.inventory.is_none() { return; }
             ui.separator();
             ui.add_space(6.0);

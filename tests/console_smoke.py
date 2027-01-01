@@ -52,8 +52,8 @@ def exercise(binary, server, viewer, ticket):
         stdin=subprocess.PIPE, stdout=subprocess.PIPE,
     )
     try:
-        process.stdin.write(ticket.encode())
-        process.stdin.close()
+        process.stdin.write(ticket.encode() + b'\n')
+        process.stdin.flush()
         params, cookie = wait_request(server, process)
         assert params["console"] == [viewer], params
         expected = f"PVEAuthCookie={ticket}"
@@ -61,7 +61,11 @@ def exercise(binary, server, viewer, ticket):
             assert cookie and expected in cookie.split("; "), "Password ticket was not delivered to fixture"
         else:
             assert not cookie or "PVEAuthCookie=" not in cookie, "Private console inherited a previous ticket"
-        print(f"{viewer}: HTTPS navigation and private cookie state verified")
+        assert process.stdout.read(1) == b"\x01", "Console did not acknowledge launch"
+        process.stdin.write(b"q")
+        process.stdin.flush()
+        assert process.wait(timeout=10) == 0, "Console did not close cleanly"
+        print(f"{viewer}: HTTPS navigation, private cookie and controlled shutdown verified")
     finally:
         if process.poll() is None:
             process.terminate()
@@ -70,6 +74,7 @@ def exercise(binary, server, viewer, ticket):
         except subprocess.TimeoutExpired:
             process.kill()
             process.wait()
+        process.stdin.close()
         process.stdout.close()
 
 

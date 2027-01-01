@@ -15,7 +15,7 @@ maintainer: Proxmox Desktop maintainers <noreply@github.com>
 description: |-
   Desktop client for Proxmox VE
   Manage Proxmox VE servers, virtual machines and containers, and open
-  their consoles in the default browser.
+  their consoles inside the desktop client.
 vendor: Proxmox Desktop
 homepage: https://github.com/Kofysh/Proxmox-Desktop
 license: MIT
@@ -53,9 +53,7 @@ contents:
     dst: /usr/share/licenses/proxmox-desktop/bricolagegrotesque-OFL.txt
     file_info: { mode: 0644, mtime: "${PD_MTIME}" }
 
-# The binary links only glibc/libgcc directly; the GUI stack (OpenGL/EGL,
-# Wayland, X11, xkbcommon) is loaded at runtime with dlopen, and consoles
-# open through xdg-open, so those are declared explicitly.
+# Native GUI and integrated WebKitGTK console runtime dependencies.
 overrides:
   deb:
     depends:
@@ -72,7 +70,8 @@ overrides:
       - libxrender1
       - libxkbcommon0
       - libxkbcommon-x11-0
-      - xdg-utils
+      - libgtk-3-0
+      - libwebkit2gtk-4.1-0
   rpm:
     # Soname capabilities resolve on Fedora, RHEL-family and openSUSE alike.
     depends:
@@ -89,7 +88,8 @@ overrides:
       - libXrender.so.1()(64bit)
       - libxkbcommon.so.0()(64bit)
       - libxkbcommon-x11.so.0()(64bit)
-      - xdg-utils
+      - libgtk-3.so.0()(64bit)
+      - libwebkit2gtk-4.1.so.0()(64bit)
   archlinux:
     depends:
       - glibc
@@ -102,7 +102,8 @@ overrides:
       - libxrender
       - libxkbcommon
       - libxkbcommon-x11
-      - xdg-utils
+      - gtk3
+      - webkit2gtk-4.1
 
 rpm:
   group: Applications/System

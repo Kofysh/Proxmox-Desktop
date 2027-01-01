@@ -45,7 +45,7 @@ fn valid_console_url(input: &str) -> Option<Url> {
 }
 
 fn navigation_allowed(origin: &url::Origin, candidate: &str) -> bool {
-    candidate == "about:blank" || Url::parse(candidate).is_ok_and(|next| {
+    candidate == "about:blank" || valid_console_url(candidate).is_some_and(|next| {
         &next.origin() == origin && next.username().is_empty() && next.password().is_none()
     })
 }
@@ -211,8 +211,10 @@ mod tests {
     #[test]
     fn restricts_navigation_to_same_https_origin() {
         let origin = Url::parse("https://pve:8006").unwrap().origin();
-        assert!(navigation_allowed(&origin, "https://pve:8006/?console=kvm"));
+        assert!(navigation_allowed(&origin, "https://pve:8006/?console=kvm&novnc=1&node=pve&vmid=100"));
         for url in [
+            "https://pve:8006/",
+            "https://pve:8006/?console=kvm",
             "https://pve:443/",
             "https://other:8006/",
             "http://pve:8006/",

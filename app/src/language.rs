@@ -18,6 +18,8 @@ pub fn tr(text: &'static str) -> &'static str {
         "guests" => "ressources",
         "Details" => "Détails",
         "Actions" => "Actions",
+        "Console" => "Console",
+        "Integrated consoles are unavailable in this build." => "Les consoles intégrées ne sont pas disponibles dans cette version.",
         "Trusted certificates" => "Certificats approuvés",
         "No trusted server certificates" => "Aucun certificat approuvé",
         "Forget certificate" => "Oublier le certificat",
