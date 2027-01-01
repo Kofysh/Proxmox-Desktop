@@ -17,13 +17,13 @@ pub fn sync_theme(ctx: &egui::Context, mode: u8) {
         ctx.request_repaint();
     }
 }
-fn charcoal() -> Color32 { if light() { Color32::from_rgb(245,247,250) } else { Color32::from_rgb(17, 24, 39) } }
-fn rail() -> Color32 { if light() { Color32::from_rgb(232,237,244) } else { Color32::from_rgb(12, 18, 29) } }
-fn dark_card() -> Color32 { if light() { Color32::from_rgb(255,255,255) } else { Color32::from_rgb(25, 35, 51) } }
-fn dark_border() -> Color32 { if light() { Color32::from_rgb(209,217,229) } else { Color32::from_rgb(50, 64, 85) } }
-fn ivory() -> Color32 { if light() { Color32::from_rgb(21,32,49) } else { Color32::from_rgb(236, 241, 249) } }
-fn muted_ink() -> Color32 { if light() { Color32::from_rgb(83, 98, 119) } else { Color32::from_rgb(164, 181, 203) } }
-fn coral() -> Color32 { if light() { Color32::from_rgb(194,71,21) } else { Color32::from_rgb(255, 133, 77) } }
+fn charcoal() -> Color32 { if light() { Color32::from_rgb(246,247,249) } else { Color32::from_rgb(19, 22, 27) } }
+fn rail() -> Color32 { if light() { Color32::from_rgb(237,239,243) } else { Color32::from_rgb(13, 16, 20) } }
+fn dark_card() -> Color32 { if light() { Color32::from_rgb(255,255,255) } else { Color32::from_rgb(27, 32, 39) } }
+fn dark_border() -> Color32 { if light() { Color32::from_rgb(215,220,227) } else { Color32::from_rgb(48, 55, 65) } }
+fn ivory() -> Color32 { if light() { Color32::from_rgb(25,31,40) } else { Color32::from_rgb(237, 240, 244) } }
+fn muted_ink() -> Color32 { if light() { Color32::from_rgb(85, 95, 109) } else { Color32::from_rgb(162, 173, 187) } }
+fn coral() -> Color32 { if light() { Color32::from_rgb(194,71,21) } else { Color32::from_rgb(255, 128, 77) } }
 fn emerald() -> Color32 { if light() { Color32::from_rgb(34,121,82) } else { Color32::from_rgb(173, 201, 156) } }
 fn amber() -> Color32 { if light() { Color32::from_rgb(157,96,10) } else { Color32::from_rgb(235, 189, 117) } }
 
@@ -71,7 +71,7 @@ pub fn theme(ctx: &egui::Context) {
         (&mut visuals.widgets.inactive, dark_card(), dark_border()),
         (
             &mut visuals.widgets.hovered,
-            if light() { Color32::from_rgb(255,224,201) } else { Color32::from_rgb(37, 49, 67) },
+            if light() { Color32::from_rgb(255,224,201) } else { Color32::from_rgb(37, 44, 54) },
             muted_ink(),
         ),
         (
@@ -94,8 +94,8 @@ pub fn theme(ctx: &egui::Context) {
     }
     ctx.set_visuals(visuals);
     ctx.global_style_mut(|style| {
-        style.spacing.item_spacing = egui::vec2(9.0, 8.0);
-        style.spacing.interact_size.y = 32.0;
+        style.spacing.item_spacing = egui::vec2(10.0, 8.0);
+        style.spacing.interact_size.y = 34.0;
         style.spacing.button_padding = egui::vec2(12.0, 6.0);
         style
             .text_styles
@@ -109,7 +109,7 @@ pub fn theme(ctx: &egui::Context) {
     });
 }
 
-fn card(ui: &mut Ui, contents: impl FnOnce(&mut Ui)) {
+pub(crate) fn card(ui: &mut Ui, contents: impl FnOnce(&mut Ui)) {
     egui::Frame::new()
         .fill(dark_card())
         .stroke(egui::Stroke::new(1.0_f32, dark_border()))
@@ -122,7 +122,7 @@ fn card(ui: &mut Ui, contents: impl FnOnce(&mut Ui)) {
 }
 
 fn title(ui: &mut Ui, text: &str) {
-    ui.label(display(text, 34.0).extra_letter_spacing(-0.9));
+    ui.label(display(text, 30.0).extra_letter_spacing(-0.65));
 }
 
 fn caption(ui: &mut Ui, text: &str) {
@@ -138,30 +138,42 @@ fn muted(ui: &mut Ui, text: impl Into<String>) {
     ui.label(RichText::new(text).color(muted_ink()));
 }
 
-fn brand_mark(painter: &egui::Painter, origin: egui::Pos2, color: Color32) {
-    let mark = |coords: &[(f32, f32)]| {
-        let pts = coords
-            .iter()
-            .map(|&(x, y)| origin + egui::vec2(x, y))
-            .collect();
-        painter.add(egui::Shape::convex_polygon(pts, color, egui::Stroke::NONE));
-    };
-    mark(&[(0., 6.), (10., 6.), (30., 30.), (20., 30.)]);
-    mark(&[(19., 6.), (29., 6.), (18., 19.), (13., 13.)]);
-    mark(&[(10., 19.), (15., 25.), (11., 30.), (1., 30.)]);
+fn logo(ui: &mut Ui, size: f32) {
+    let id = egui::Id::new("proxmox_desktop_brand");
+    let cached = ui.ctx().data_mut(|data| data.get_temp::<egui::TextureHandle>(id));
+    let texture = cached.unwrap_or_else(|| {
+        let icon = crate::app_icon();
+        let image = egui::ColorImage::from_rgba_unmultiplied(
+            [icon.width as usize, icon.height as usize], &icon.rgba,
+        );
+        let texture = ui.ctx().load_texture("proxmox-desktop-logo", image, egui::TextureOptions::LINEAR);
+        ui.ctx().data_mut(|data| data.insert_temp(id, texture.clone()));
+        texture
+    });
+    ui.image((texture.id(), egui::vec2(size, size)));
 }
 
 fn brand(ui: &mut Ui) {
     ui.horizontal(|ui| {
-        ui.spacing_mut().item_spacing.x = 9.0;
-        let (rect, _) = ui.allocate_exact_size(egui::vec2(32.0, 36.0), egui::Sense::hover());
-        brand_mark(ui.painter(), rect.min, coral());
+        ui.spacing_mut().item_spacing.x = 11.0;
+        logo(ui, 38.0);
         ui.vertical(|ui| {
-            ui.spacing_mut().item_spacing.y = -3.0;
-            ui.label(display("Proxmox", 23.0).extra_letter_spacing(-0.8));
-            ui.label(RichText::new("D E S K T O P").size(9.0).color(muted_ink()));
+            ui.spacing_mut().item_spacing.y = -2.0;
+            ui.label(display("Proxmox Desktop", 17.0));
+            ui.label(RichText::new(format!("v{}", env!("CARGO_PKG_VERSION"))).size(11.0).color(muted_ink()));
         });
     });
+}
+
+fn status_label(status: &str) -> &str {
+    match status {
+        "running" => crate::tr("Running"),
+        "stopped" => crate::tr("Stopped"),
+        "online" => crate::tr("Online"),
+        "offline" => crate::tr("Offline"),
+        "unknown" => crate::tr("Unknown"),
+        _ => status,
+    }
 }
 
 fn state_color(status: &str) -> Color32 {
@@ -191,7 +203,7 @@ fn state(ui: &mut Ui, status: &str) {
                 ui.spacing_mut().interact_size.y = 0.0;
                 let (dot, _) = ui.allocate_exact_size(egui::vec2(6.0, 6.0), egui::Sense::hover());
                 ui.painter().circle_filled(dot.center(), 2.5, color);
-                ui.label(RichText::new(status).size(12.0).color(color));
+                ui.label(RichText::new(status_label(status)).size(12.0).color(color));
             });
         });
 }
@@ -208,7 +220,7 @@ fn field(ui: &mut Ui, label: &str, value: &mut String, hint: &str, secret: bool)
     .labelled_by(label.id)
 }
 
-fn primary(label: &str) -> egui::Button<'_> {
+pub(crate) fn primary(label: &str) -> egui::Button<'_> {
     egui::Button::new(RichText::new(label).color(charcoal()).strong())
         .fill(coral())
         .stroke(egui::Stroke::new(1.0_f32, coral()))

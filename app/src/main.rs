@@ -22,6 +22,12 @@ use backend::{Credentials, GuestKey, Membership, Power, Response, SecondFactor, 
 use eframe::egui;
 use machine_query::Sort;
 
+pub(crate) fn app_icon() -> egui::IconData {
+    eframe::icon_data::from_png_bytes(include_bytes!(
+        "../../installer/linux/icons/hicolor/256x256/apps/io.github.Kofysh.ProxmoxDesktop.png"
+    )).expect("bundled application icon")
+}
+
 fn main() -> eframe::Result {
     #[cfg(all(feature = "embedded-console", any(windows, target_os = "linux")))]
     {
@@ -37,10 +43,7 @@ fn main() -> eframe::Result {
     }
     let standalone_demo = std::env::args().any(|arg| arg == "--demo-standalone");
     let demo = standalone_demo || std::env::args().any(|arg| arg == "--demo");
-    let icon = eframe::icon_data::from_png_bytes(include_bytes!(
-        "../../installer/linux/icons/hicolor/256x256/apps/io.github.Kofysh.ProxmoxDesktop.png"
-    ))
-    .expect("bundled application icon");
+    let icon = app_icon();
     eframe::run_native(
         "Proxmox Desktop",
         eframe::NativeOptions {
@@ -895,6 +898,14 @@ impl eframe::App for Desktop {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn bundled_brand_icon_decodes() {
+        let icon = app_icon();
+        assert_eq!((icon.width, icon.height), (256, 256));
+        assert_eq!(icon.rgba.len(), 256 * 256 * 4);
+        assert!(icon.rgba.chunks_exact(4).any(|pixel| pixel[3] == 0));
+    }
 
     #[test]
     fn standalone_demo_lands_on_hosts() {

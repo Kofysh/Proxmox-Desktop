@@ -32,7 +32,7 @@ Si le certificat est renouvelé ou remplacé, la connexion est bloquée jusqu’
 Pour un bureau Linux x86-64 ou ARM64 avec Flatpak, téléchargez le fichier `.flatpak` et lancez les commandes suivantes dans le dossier du téléchargement. Le premier lancement nécessite le runtime Freedesktop 26.08, que Flatpak peut télécharger depuis Flathub.
 
 ```sh
-flatpak install --user ./proxmox-desktop-0.1.2-linux-x64.flatpak
+flatpak install --user ./proxmox-desktop-0.1.3-linux-x64.flatpak
 flatpak run io.github.Kofysh.ProxmoxDesktop
 ```
 
@@ -40,7 +40,7 @@ Des paquets natifs sont également disponibles pour Debian et Ubuntu (`.deb`), F
 
 ## Lancer la version portable
 
-Pour ARM64, remplacez `x64` par `arm64` dans les noms de fichiers, y compris pour Flatpak. Les archives portables x64 sont `proxmox-desktop-0.1.2-windows-x64.zip` et `proxmox-desktop-0.1.2-linux-x64.tar.gz`.
+Pour ARM64, remplacez `x64` par `arm64` dans les noms de fichiers, y compris pour Flatpak. Les archives portables x64 sont `proxmox-desktop-0.1.3-windows-x64.zip` et `proxmox-desktop-0.1.3-linux-x64.tar.gz`.
 
 - **Windows x64 ou ARM64** — extrayez le ZIP puis ouvrez `proxmox-desktop.exe`.
 - **Linux x86-64 ou ARM64** — extrayez le fichier `.tar.gz`, ouvrez le dossier extrait et lancez `./proxmox-desktop` dans une session graphique X11 ou Wayland avec OpenGL.

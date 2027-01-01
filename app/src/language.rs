@@ -1,6 +1,9 @@
 pub fn tr(text: &'static str) -> &'static str {
     if !crate::preferences::fr() { return text; }
     match text {
+        "Unknown" => "Inconnu",
+        "Offline" => "Hors ligne",
+        "Online" => "En ligne",
         "Containers" => "Conteneurs",
         "Create container" => "Créer un conteneur",
         "Create VM" => "Créer une VM",

@@ -418,7 +418,7 @@ impl Administration {
     fn menu(&mut self, ui: &mut egui::Ui) {
         let mut next = None;
         let active = &ACTIONS[self.selection];
-        ui.group(|ui| {
+        crate::view::card(ui, |ui| {
             ui.set_width(ui.available_width());
             ui.horizontal_wrapped(|ui| {
                 ui.label(tr("Category"));
@@ -524,7 +524,8 @@ impl Desktop {
                 })).collect()));
             }
             if self.demo { ui.label(local("Démonstration · aucune requête envoyée au serveur.")); }
-            ui.add_enabled_ui(available, |ui| {
+            crate::view::card(ui, |ui| {
+              ui.add_enabled_ui(available, |ui| {
                 let creation = matches!(action.label,"Créer une VM"|"Créer un conteneur");
                 if creation && let Some(n) = snapshot.hosts.first() {
                     state.inputs.entry("node".into()).or_insert_with(||n.0.clone());
@@ -536,6 +537,7 @@ impl Desktop {
                     state.suggest(ui,action);
                 }
                 state.fields(ui, action, snapshot);
+              });
             });
             let plan = action.plan(&state.inputs);
             let mut invalid = false;
@@ -583,7 +585,7 @@ impl Desktop {
                         if ui.button(local("Annuler")).clicked() { state.invalidate(); }
                     });
                 });
-            } else if (ui.add_enabled(can_run, egui::Button::new(if action.writes() { local("Vérifier les changements") } else { local("Consulter") })).clicked() || auto)
+            } else if (ui.add_enabled(can_run, crate::view::primary(if action.writes() { local("Vérifier les changements") } else { local("Consulter") })).clicked() || auto)
                 && let Ok(plan) = plan {
                 state.invalidate();
                 if action.writes() { state.review = Some(plan); }

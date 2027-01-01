@@ -2,41 +2,14 @@ use super::*;
 use crate::backend::Snapshot;
 
 fn host_art(ui: &mut Ui) {
-    let (rect, _) = ui.allocate_exact_size(egui::vec2(90.0, 82.0), egui::Sense::hover());
+    let (rect, _) = ui.allocate_exact_size(egui::vec2(44.0, 44.0), egui::Sense::hover());
     let painter = ui.painter_at(rect);
-    let origin = rect.center() - egui::vec2(0.0, 9.0);
-    let point = |x, y| origin + egui::vec2(x, y);
-    let plate = |dy: f32| {
-        let top = [
-            point(-31.0, dy),
-            point(-4.0, dy - 13.0),
-            point(31.0, dy),
-            point(4.0, dy + 13.0),
-        ];
-        let depth = egui::vec2(0.0, 6.0);
-        let edge = egui::Stroke::new(1.0_f32, Color32::from_rgb(124, 109, 87));
-        painter.add(egui::Shape::convex_polygon(
-            top.to_vec(),
-            Color32::from_rgb(63, 59, 49),
-            edge,
-        ));
-        painter.add(egui::Shape::convex_polygon(
-            vec![top[0], top[3], top[3] + depth, top[0] + depth],
-            charcoal(),
-            edge,
-        ));
-        painter.add(egui::Shape::convex_polygon(
-            vec![top[3], top[2], top[2] + depth, top[3] + depth],
-            dark_card(),
-            edge,
-        ));
-        painter.line_segment(
-            [point(-25.0, dy + 5.0), point(-20.0, dy + 7.0)],
-            (1.8, coral()),
-        );
-    };
-    for dy in [17.0, 6.0, -5.0] {
-        plate(dy);
+    painter.rect_filled(rect, 9, charcoal());
+    let center = rect.center();
+    for y in [-7.0, 7.0] {
+        let slot = egui::Rect::from_center_size(center + egui::vec2(0.0, y), egui::vec2(25.0, 10.0));
+        painter.rect_stroke(slot, 3, egui::Stroke::new(1.5, coral()), egui::StrokeKind::Inside);
+        painter.circle_filled(slot.left_center() + egui::vec2(5.0, 0.0), 1.5, coral());
     }
 }
 
@@ -155,7 +128,7 @@ fn host_guests(ui: &mut Ui, guests: &[&Guest], expanded: bool) -> Option<crate::
                                 cols[0].label(RichText::new(format!("{} {}", guest.key.kind.label(), guest.key.id)).monospace().size(12.0));
                                 cols[1].add(egui::Label::new(guest.title()).truncate()).on_hover_text(guest.title());
                                 state(&mut cols[2], &guest.status);
-                                if cols[3].button(crate::language::tr("Details")).clicked() {
+                                if cols[3].button(crate::tr("Details")).clicked() {
                                     selected = Some(guest.key.clone());
                                 }
                             });
@@ -235,7 +208,7 @@ impl Desktop {
                                 host_art(ui);
                                 ui.vertical(|ui| {
                                     ui.horizontal_wrapped(|ui| {
-                                        ui.label(display(host, 27.0));
+                                        ui.label(display(host, 23.0));
                                         state(ui, status);
                                     });
                                     muted(
