@@ -128,9 +128,9 @@ fn host_guests(ui: &mut Ui, guests: &[&Guest], expanded: bool) -> Option<crate::
                                 cols[0].label(RichText::new(format!("{} {}", guest.key.kind.label(), guest.key.id)).monospace().size(12.0));
                                 cols[1].add(egui::Label::new(guest.title()).truncate()).on_hover_text(guest.title());
                                 state(&mut cols[2], &guest.status);
-                                cols[3].with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| {
-                                    if ui.button(crate::tr("Details")).clicked() { selected = Some(guest.key.clone()); }
-                                });
+                                if cols[3].button(crate::tr("Details")).clicked() {
+                                    selected = Some(guest.key.clone());
+                                }
                             });
                         } else {
                             ui.horizontal_wrapped(|ui| {
