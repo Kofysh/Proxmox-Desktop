@@ -1,5 +1,5 @@
 <p align="center">
-  <img src="docs/assets/logo.svg" width="88" alt="">
+  <img src="docs/assets/logo.png" width="88" alt="">
 </p>
 <h1 align="center">Proxmox Desktop</h1>
 <p align="center">
@@ -42,9 +42,9 @@ Select **Administration** in the Rust client to manage the active server through
 
 Private and self-signed Proxmox certificates can be approved in the desktop client using their SHA-256 fingerprint. The application rejects a changed certificate until you independently verify and approve it.
 
-[Guide 0.1.2 en français](docs/Proxmox-Desktop-01.md) · [Wiki](https://github.com/Kofysh/Proxmox-Desktop/wiki) · [Available operations](crates/pve/src/admin.txt) · [Development builds](https://github.com/Kofysh/Proxmox-Desktop/actions/workflows/packages.yml)
+[Guide 0.1.3 en français](docs/Proxmox-Desktop-01.md) · [Wiki](https://github.com/Kofysh/Proxmox-Desktop/wiki) · [Available operations](crates/pve/src/admin.txt) · [Development builds](https://github.com/Kofysh/Proxmox-Desktop/actions/workflows/packages.yml)
 
-## Windows and Linux 0.1.2
+## Windows and Linux 0.1.3
 
 **[Windows and Linux downloads](https://github.com/Kofysh/Proxmox-Desktop/releases)** · [Installation guide](docs/installation.md)
 

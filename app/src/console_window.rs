@@ -149,7 +149,10 @@ pub fn run(input: &str) -> Result<(), Box<dyn std::error::Error>> {
         return Err("Invalid console ticket".into());
     }
     let event_loop = EventLoop::new();
+    let icon = crate::app_icon();
+    let icon = tao::window::Icon::from_rgba(icon.rgba, icon.width, icon.height).ok();
     let window = WindowBuilder::new()
+        .with_window_icon(icon)
         .with_title(format!("Proxmox Desktop — {}",caption(&url)))
         .with_inner_size(LogicalSize::new(1024.0, 700.0))
         .build(&event_loop)?;

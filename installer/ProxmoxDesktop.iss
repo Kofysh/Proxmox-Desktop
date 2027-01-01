@@ -1,7 +1,7 @@
 #define AppName "Proxmox Desktop"
 #define AppExe "proxmox-desktop.exe"
 #ifndef AppVersion
-  #define AppVersion "0.1.2"
+  #define AppVersion "0.1.3"
 #endif
 #ifndef BinaryDir
   #define BinaryDir "..\target\x86_64-pc-windows-msvc\release"
@@ -21,6 +21,7 @@ ArchitecturesInstallIn64BitMode=x64compatible
 OutputDir=..\target\installer
 OutputBaseFilename=proxmox-desktop-{#AppVersion}-setup-win-x64
 WizardStyle=modern
+SetupIconFile=..\app\assets\proxmox-desktop.ico
 UninstallDisplayIcon={app}\{#AppExe}
 
 ; Drop the previous filename and shortcut when upgrading in the same directory.

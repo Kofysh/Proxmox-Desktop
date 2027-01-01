@@ -204,7 +204,9 @@ impl Desktop {
         egui::Window::new(tr("Settings"))
             .id(egui::Id::new("desktop_preferences"))
             .open(&mut open)
-            .default_width(420.0)
+            .default_width(500.0)
+            .default_height(590.0)
+            .anchor(egui::Align2::CENTER_CENTER, egui::Vec2::ZERO)
             .vscroll(true)
             .show(ui.ctx(), |ui| {
                 ui.heading(tr("Appearance"));

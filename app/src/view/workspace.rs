@@ -62,13 +62,13 @@ impl Desktop {
     pub fn workspace(&mut self, ui: &mut Ui) {
         let wide = ui.available_width() >= 780.0;
         let navigation_frame = egui::Frame::new().fill(rail()).inner_margin(if wide {
-            egui::Margin::symmetric(14, 18)
+            egui::Margin::symmetric(14, 14)
         } else {
             egui::Margin::symmetric(12, 5)
         });
         if wide {
             egui::Panel::left("navigation")
-                .exact_size(250.0)
+                .exact_size(246.0)
                 .frame(navigation_frame)
                 .show_inside(ui, |ui| self.navigation(ui, true));
         } else {
@@ -104,31 +104,31 @@ impl Desktop {
                     ui.label(RichText::new("/").color(muted_ink()).size(12.0));
                     ui.add(egui::Label::new(RichText::new(context).size(12.0)).truncate());
                 });
-                ui.horizontal(|ui| {
+                let create = matches!(self.page, Page::Inventory | Page::Hosts | Page::Administration);
+                let actions = |ui: &mut Ui, app: &mut Self| {
+                    if ui.add_enabled(app.work.is_none(), egui::Button::new(crate::tr("↻   Refresh"))).clicked() {
+                        if app.page == Page::Activity { app.refresh_activity(ui.ctx()); }
+                        else { app.refresh(ui.ctx()); }
+                    }
+                    if create {
+                        if ui.add_enabled(app.work.is_none(), egui::Button::new(crate::tr("Create container"))).clicked() {
+                            app.admin.create_guest(Kind::Container);
+                            app.page = Page::Administration;
+                        }
+                        if ui.add_enabled(app.work.is_none(), primary(crate::tr("Create VM"))).clicked() {
+                            app.admin.create_guest(Kind::Vm);
+                            app.page = Page::Administration;
+                        }
+                    }
+                };
+                if ui.available_width() >= 710.0 {
+                    ui.horizontal(|ui| {
+                        title(ui, heading);
+                        ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| actions(ui, self));
+                    });
+                } else {
                     title(ui, heading);
-                    ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| {
-                        if ui
-                            .add_enabled(self.work.is_none(), egui::Button::new(crate::language::tr("↻   Refresh")))
-                            .clicked()
-                        {
-                            if self.page == Page::Activity {
-                                self.refresh_activity(ui.ctx());
-                            } else {
-                                self.refresh(ui.ctx());
-                            }
-                        }
-                    });
-                });
-                if matches!(self.page, Page::Inventory | Page::Hosts | Page::Administration) {
-                    ui.horizontal_wrapped(|ui| {
-                        for (kind, label) in [(Kind::Vm, "Create VM"), (Kind::Container, "Create container")] {
-                            let button = if kind == Kind::Vm { primary(crate::language::tr(label)) } else { egui::Button::new(crate::language::tr(label)) };
-                            if ui.add_enabled(self.work.is_none(), button).clicked() {
-                                self.admin.create_guest(kind);
-                                self.page = Page::Administration;
-                            }
-                        }
-                    });
+                    ui.horizontal_wrapped(|ui| actions(ui, self));
                 }
                 if self.session.is_some() || crate::preferences::readonly() {
                     ui.horizontal_wrapped(|ui| {
@@ -221,7 +221,7 @@ impl Desktop {
                         rect,
                         7,
                         if active {
-                            if light() { Color32::from_rgb(255,224,201) } else { Color32::from_rgb(53, 39, 29) }
+                            if light() { Color32::from_rgb(255,224,201) } else { Color32::from_rgb(51, 36, 29) }
                         } else {
                             dark_card()
                         },
@@ -245,11 +245,8 @@ impl Desktop {
                     color,
                 );
                 if active {
-                    ui.painter().circle_filled(
-                        rect.right_center() - egui::vec2(12., 0.),
-                        2.5,
-                        coral(),
-                    );
+                    let indicator = egui::Rect::from_center_size(rect.left_center() + egui::vec2(2.0, 0.0), egui::vec2(3.0, 22.0));
+                    ui.painter().rect_filled(indicator, 2, coral());
                 }
                 if response
                     .on_hover_cursor(egui::CursorIcon::PointingHand)
@@ -295,9 +292,11 @@ impl Desktop {
                 });
             if self.inventory.is_none() { return; }
             brand(ui);
+            ui.add_space(8.0);
             self.server_menu(ui);
             if self.inventory.is_none() { return; }
-            ui.add_space(10.0);
+            ui.separator();
+            ui.add_space(6.0);
             egui::ScrollArea::vertical().id_salt("navigation_scroll").auto_shrink([false, false]).show(ui, |ui| {
                 self.search_button(ui);
                 ui.add_space(10.0);

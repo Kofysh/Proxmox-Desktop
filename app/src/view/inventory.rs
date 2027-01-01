@@ -285,7 +285,7 @@ impl Desktop {
             guest_icon(&painter, icon_pos, guest.key.kind, ink);
             let status_ink = state_color(&guest.status);
             let status = painter.layout_no_wrap(
-                guest.status.clone(),
+                status_label(&guest.status).to_owned(),
                 egui::FontId::proportional(12.0),
                 status_ink,
             );
@@ -351,43 +351,32 @@ impl Desktop {
             return;
         };
         card(ui, |ui| {
-            guest_illustration(ui, guest.key.kind);
-            ui.add_space(3.0);
+            ui.horizontal(|ui| {
+                let (rect, _) = ui.allocate_exact_size(egui::vec2(42.0, 42.0), egui::Sense::hover());
+                ui.painter().rect_filled(rect, 9, charcoal());
+                guest_icon(ui.painter(), rect.center(), guest.key.kind, kind_color(guest.key.kind));
+                ui.vertical(|ui| {
+                    ui.add(egui::Label::new(display(guest.title(), 22.0)).truncate()).on_hover_text(guest.title());
+                    muted(ui, format!("{} · {}", guest.key.kind.label(), guest.key.id));
+                });
+            });
             ui.horizontal_wrapped(|ui| {
-                ui.label(
-                    RichText::new(format!("{} / {}", guest.key.kind.label(), guest.key.id))
-                        .monospace()
-                        .size(11.0)
-                        .color(muted_ink()),
-                );
                 state(ui, &guest.status);
+                muted(ui, &guest.node);
             });
-            ui.label(display(guest.title(), 23.0));
-            muted(ui, format!("{} {}", if crate::preferences::fr() { "Hôte  ·" } else { "Host  ·" }, guest.node));
-            if !guest.server.is_empty() {
-                muted(ui, format!("{} {}", if crate::preferences::fr() { "Serveur  ·" } else { "Server  ·" }, guest.server));
+            if !guest.server.is_empty() { muted(ui, &guest.server); }
+            ui.separator();
+            for (name, percent, color) in [("CPU", guest.cpu_percent(), coral()), ("RAM", guest.mem_percent(), emerald())] {
+                ui.horizontal(|ui| {
+                    ui.label(name);
+                    ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| {
+                        ui.label(RichText::new(format!("{percent:.1}%")).monospace().size(12.0));
+                    });
+                });
+                let progress = (percent as f32 / 100.0).clamp(0.0, 1.0);
+                ui.add(egui::ProgressBar::new(progress).desired_height(7.0).fill(color));
             }
-            ui.add_space(4.0);
-            ui.horizontal_wrapped(|ui| {
-                ui.label(
-                    RichText::new(format!("CPU {:.1}%", guest.cpu_percent()))
-                        .monospace()
-                        .size(12.0)
-                        .color(muted_ink()),
-                );
-                ui.label(
-                    RichText::new(format!("RAM {:.1}%", guest.mem_percent()))
-                        .monospace()
-                        .size(12.0)
-                        .color(muted_ink()),
-                );
-                ui.label(
-                    RichText::new(format!("{} {}", if crate::preferences::fr() { "Durée" } else { "Up" }, guest.uptime_label()))
-                        .monospace()
-                        .size(12.0)
-                        .color(muted_ink()),
-                );
-            });
+            muted(ui, format!("{} · {}", crate::tr("Uptime"), guest.uptime_label()));
             let tags: Vec<_> = guest.tags().collect();
             if !tags.is_empty() {
                 ui.horizontal_wrapped(|ui| {
@@ -521,82 +510,6 @@ fn guest_icon(painter: &egui::Painter, center: egui::Pos2, kind: Kind, ink: Colo
             painter.line_segment([p(-7.0, -4.0), p(0.0, 0.0)], pen);
             painter.line_segment([p(7.0, -4.0), p(0.0, 0.0)], pen);
             painter.line_segment([p(0.0, 0.0), p(0.0, 8.0)], pen);
-        }
-    }
-}
-
-fn guest_illustration(ui: &mut Ui, kind: Kind) {
-    let (area, _) =
-        ui.allocate_exact_size(egui::vec2(ui.available_width(), 85.0), egui::Sense::hover());
-    let painter = ui.painter_at(area);
-    let dark = Color32::from_rgb(32, 30, 25);
-    let ink = kind_color(kind);
-    painter.rect_filled(area, 6, dark);
-    let center = area.center() + egui::vec2(0.0, 17.0);
-    let project = |x: f32, y: f32, z: f32| center + egui::vec2(x - y, (x + y) * 0.39 - z);
-    let grid = egui::Stroke::new(0.7_f32, Color32::from_rgb(59, 53, 43));
-    for index in -14..=14 {
-        let i = index as f32 * 12.0;
-        painter.line_segment([project(i, -220.0, 0.0), project(i, 220.0, 0.0)], grid);
-        painter.line_segment([project(-220.0, i, 0.0), project(220.0, i, 0.0)], grid);
-    }
-    let stroke = egui::Stroke::new(1.1_f32, ink);
-    let face = |points: Vec<egui::Pos2>, shade: f32| {
-        let fill = dark.lerp_to_gamma(ink, shade);
-        painter.add(egui::Shape::convex_polygon(points, fill, stroke));
-    };
-    let chassis = |base: f32, height: f32, length: f32, depth: f32| {
-        let z = base + height;
-        face(
-            vec![
-                project(-length, depth, base),
-                project(length, depth, base),
-                project(length, depth, z),
-                project(-length, depth, z),
-            ],
-            0.12,
-        );
-        face(
-            vec![
-                project(length, depth, base),
-                project(length, -depth, base),
-                project(length, -depth, z),
-                project(length, depth, z),
-            ],
-            0.07,
-        );
-        face(
-            vec![
-                project(-length, -depth, z),
-                project(length, -depth, z),
-                project(length, depth, z),
-                project(-length, depth, z),
-            ],
-            0.23,
-        );
-    };
-    match kind {
-        Kind::Vm => {
-            for base in [0.0, 11.0, 22.0] {
-                chassis(base, 7.0, 31.0, 19.0);
-                painter.line_segment(
-                    [
-                        project(-24.0, 19.0, base + 3.5),
-                        project(-18.0, 19.0, base + 3.5),
-                    ],
-                    stroke,
-                );
-                painter.circle_filled(project(24.0, 19.0, base + 3.5), 1.5, ink);
-            }
-        }
-        Kind::Container => {
-            chassis(0.0, 26.0, 33.0, 16.0);
-            for x in [-26.0, -18.0, -10.0, -2.0, 6.0, 14.0, 22.0, 28.0] {
-                painter.line_segment([project(x, 16.0, 3.0), project(x, 16.0, 23.0)], stroke);
-            }
-            for y in [-9.0, 0.0, 9.0] {
-                painter.line_segment([project(33.0, y, 3.0), project(33.0, y, 23.0)], stroke);
-            }
         }
     }
 }
