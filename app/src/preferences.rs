@@ -170,16 +170,51 @@ impl Desktop {
         }
     }
 
+    pub fn preference_tick(&mut self, ui: &mut egui::Ui) {
+        let cfg = settings().lock().unwrap();
+        if cfg.daily {
+            let due=LAST_CHECK.get_or_init(Default::default).lock().unwrap().is_none_or(|last|last.elapsed()>=Duration::from_secs(86400));
+            if due { check(ui.ctx(), cfg.download); }
+            ui.ctx().request_repaint_after(Duration::from_secs(3600));
+        }
+        if self.inventory.is_some() {
+            let keys=[egui::Key::Num1,egui::Key::Num2,egui::Key::Num3,egui::Key::Num4,egui::Key::Num5,egui::Key::Num6,egui::Key::Num7,egui::Key::Num8,egui::Key::Num9];
+            for (i,page) in [Page::Inventory,Page::Administration,Page::Hosts,Page::Activity].into_iter().enumerate(){
+                if let Some(key)=keys.get(cfg.shortcuts[i].wrapping_sub(1) as usize)
+                    && ui.input_mut(|input|input.consume_key(egui::Modifiers::ALT,*key)) { self.page=page; }
+            }
+        }
+        drop(cfg);
+        crate::tray::poll(ui, &mut self.tray);
+    }
+
+    pub fn search_button(&mut self, ui: &mut egui::Ui) {
+        let cfg = settings().lock().unwrap();
+        let key = if cfg.shortcut.is_empty() { "K" } else { cfg.shortcut.as_str() };
+        if ui.add_sized([ui.available_width(), 32.0], egui::Button::new(format!("{}  Ctrl+{key}", tr("Search")))).clicked() {
+            self.finder = true;
+        }
+    }
+
     pub fn preferences(&mut self, ui: &mut egui::Ui) {
-        ui.horizontal_wrapped(|ui| {
-            let mut cfg = settings().lock().unwrap();
-            let mut changed = false;
-            ui.menu_button(tr("Settings"), |ui| {
+        if !self.settings_open { return; }
+        let mut open = self.settings_open;
+        let mut cfg = settings().lock().unwrap();
+        let mut changed = false;
+        egui::Window::new(tr("Settings"))
+            .id(egui::Id::new("desktop_preferences"))
+            .open(&mut open)
+            .default_width(420.0)
+            .vscroll(true)
+            .show(ui.ctx(), |ui| {
+                ui.heading(tr("Appearance"));
                 ui.horizontal(|ui| {
                     for (n,label) in [tr("Dark"),tr("Light"),tr("System")].iter().enumerate() {
                         changed |= ui.selectable_value(&mut cfg.theme,n as u8,*label).changed();
                     }
                 });
+                ui.separator();
+                ui.heading(tr("Navigation"));
                 ui.horizontal(|ui| {
                     ui.label(tr("Search shortcut"));
                     for key in ["K","P","J"] {
@@ -206,6 +241,8 @@ impl Desktop {
                         if ui.checkbox(&mut visible,tr(key)).changed() {cfg.hidden_metrics[i]=!visible;changed=true;}
                     }
                 });
+                ui.separator();
+                ui.heading(tr("Security"));
                 changed |= ui.checkbox(&mut cfg.readonly, tr("Read only")).changed();
                 ui.menu_button(tr("Trusted certificates"), |ui| {
                     let mut remove = None;
@@ -221,70 +258,59 @@ impl Desktop {
                 ui.label(tr("Sign out after inactivity (minutes, 0 disables)"));
                 changed |= ui.add(egui::DragValue::new(&mut cfg.lock_minutes).range(0..=1440)).changed();
                 changed |= ui.checkbox(&mut cfg.french, "Français").changed();
+                ui.separator();
+                ui.heading(tr("Updates and notifications"));
                 changed |= ui.checkbox(&mut cfg.notifications, tr("Task notifications")).changed();
                 changed |= ui.checkbox(&mut cfg.updates, tr("Check for updates at startup")).changed();
                 changed |= ui.checkbox(&mut cfg.daily,tr("Check for updates daily")).changed();
                 changed |= ui.checkbox(&mut cfg.download,tr("Download portable updates")).changed();
                 if ui.button(tr("Check now")).clicked() { check(ui.ctx(), cfg.download); }
                 let status = UPDATE.get_or_init(Default::default).lock().unwrap().clone();
-                if !status.is_empty() { ui.label(status); }
-            });
-            if cfg.daily {
-                let due=LAST_CHECK.get_or_init(Default::default).lock().unwrap().is_none_or(|last|last.elapsed()>=Duration::from_secs(86400));
-                if due { check(ui.ctx(), cfg.download); }
-                ui.ctx().request_repaint_after(Duration::from_secs(3600));
-            }
-            if self.inventory.is_some() {
-                let keys=[egui::Key::Num1,egui::Key::Num2,egui::Key::Num3,egui::Key::Num4,egui::Key::Num5,egui::Key::Num6,egui::Key::Num7,egui::Key::Num8,egui::Key::Num9];
-                for (i,page) in [Page::Inventory,Page::Administration,Page::Hosts,Page::Activity].into_iter().enumerate(){
-                    if let Some(key)=keys.get(cfg.shortcuts[i].wrapping_sub(1) as usize)
-                        && ui.input_mut(|input|input.consume_key(egui::Modifiers::ALT,*key)) { self.page=page; }
+                if status.starts_with("v") {
+                    let tag = status.lines().next().unwrap_or_default();
+                    ui.hyperlink_to(tag, format!("https://github.com/Kofysh/Proxmox-Desktop/releases/tag/{tag}"));
+                } else if !status.is_empty() { ui.label(status); }
+                if self.inventory.is_none() && self.work.is_none() && self.second_factor.is_none() && self.certificate_review.is_none() {
+                    ui.separator();
+                    ui.heading(tr("Profiles"));
+                    ui.vertical(|ui| {
+                        let current = backend::server_origin(&self.base).ok().filter(|_| !self.identity.trim().is_empty())
+                            .map(|server| Profile { server,account:self.identity.trim().into(),token:self.token_auth });
+                        if let Some(p) = current && !cfg.profiles.contains(&p) && ui.button(tr("Save profile")).clicked() {
+                            cfg.profiles.push(p);
+                            changed = true;
+                        }
+                        ui.label(tr("Startup requires a saved keyring credential."));
+                        for p in cfg.profiles.clone() {
+                            ui.horizontal_wrapped(|ui| {
+                                let name = format!("{} · {}{}",p.server,p.account,if p.token {" (API)"} else {""});
+                                if ui.button(name).clicked() { self.apply_profile(&p); }
+                                let mut auto = cfg.startup.as_ref() == Some(&p) || cfg.additional.contains(&p);
+                                if ui.checkbox(&mut auto,tr("Startup")).changed() {
+                                    cfg.additional.retain(|v| v != &p);
+                                    if cfg.startup.as_ref() == Some(&p) { cfg.startup = None; }
+                                    if auto { cfg.additional.push(p.clone()); }
+                                    changed = true;
+                                }
+                                if ui.button(tr("Remove")).clicked() {
+                                    cfg.profiles.retain(|v| v != &p);
+                                    cfg.additional.retain(|v| v != &p);
+                                    if cfg.startup.as_ref() == Some(&p) { cfg.startup = None; }
+                                    changed = true;
+                                }
+                            });
+                        }
+                    });
                 }
-                if ui.button(format!("{}  Ctrl+{}",tr("Search"), if cfg.shortcut.is_empty() {"K"} else {cfg.shortcut.as_str()})).clicked() { self.finder = true; }
-                if cfg.readonly { ui.label(tr("Read only")); }
-            }
-            if self.inventory.is_none() && self.work.is_none() && self.second_factor.is_none() {
-                ui.menu_button(tr("Profiles"), |ui| {
-                    let current = backend::server_origin(&self.base).ok().filter(|_| !self.identity.trim().is_empty())
-                        .map(|server| Profile { server,account:self.identity.trim().into(),token:self.token_auth });
-                    if let Some(p) = current && !cfg.profiles.contains(&p) && ui.button(tr("Save profile")).clicked() {
-                        cfg.profiles.push(p);
-                        changed = true;
-                    }
-                    ui.label(tr("Startup requires a saved keyring credential."));
-                    for p in cfg.profiles.clone() {
-                        ui.horizontal_wrapped(|ui| {
-                            let name = format!("{} · {}{}",p.server,p.account,if p.token {" (API)"} else {""});
-                            if ui.button(name).clicked() { self.apply_profile(&p); ui.close(); }
-                            let mut auto = cfg.startup.as_ref() == Some(&p) || cfg.additional.contains(&p);
-                            if ui.checkbox(&mut auto,tr("Startup")).changed() {
-                                cfg.additional.retain(|v| v != &p);
-                                if cfg.startup.as_ref() == Some(&p) { cfg.startup = None; }
-                                if auto { cfg.additional.push(p.clone()); }
-                                changed = true;
-                            }
-                            if ui.button(tr("Remove")).clicked() {
-                                cfg.profiles.retain(|v| v != &p);
-                                cfg.additional.retain(|v| v != &p);
-                                if cfg.startup.as_ref() == Some(&p) { cfg.startup = None; }
-                                changed = true;
-                            }
-                        });
-                    }
-                });
-            }
-            crate::tray::controls(ui,&mut self.tray);
-            if changed {
-                READONLY.store(cfg.readonly,Ordering::Relaxed);
-                FRENCH.store(cfg.french,Ordering::Relaxed);
-                if save(&cfg).is_err() { self.notify("Could not save preferences.",true); }
-            }
-            let status = UPDATE.get_or_init(Default::default).lock().unwrap().clone();
-            if status.starts_with("v") {
-                let status = status.lines().next().unwrap_or_default();
-                ui.hyperlink_to(status, format!("https://github.com/Kofysh/Proxmox-Desktop/releases/tag/{status}"));
-            }
-        });
+                ui.separator();
+                crate::tray::minimize_button(ui,&mut self.tray);
+            });
+        self.settings_open = open;
+        if changed {
+            READONLY.store(cfg.readonly,Ordering::Relaxed);
+            FRENCH.store(cfg.french,Ordering::Relaxed);
+            if save(&cfg).is_err() { self.notify("Could not save preferences.",true); }
+        }
     }
 }
 

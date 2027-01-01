@@ -212,6 +212,11 @@ impl Desktop {
                                         }
                                     });
                                 });
+                                ui.add_space(12.0);
+                                ui.horizontal_wrapped(|ui| {
+                                    if ui.button(tr("Settings")).clicked() { self.settings_open = true; }
+                                    self.server_menu(ui);
+                                });
                             });
                     });
                 });

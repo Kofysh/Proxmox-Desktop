@@ -40,6 +40,7 @@ capture() {
 }
 capture login
 capture inventory --demo
+capture settings --demo --settings
 capture cluster --demo --cluster
 capture hosts --demo --hosts
 capture standalone --demo-standalone

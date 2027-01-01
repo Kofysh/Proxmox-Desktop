@@ -268,6 +268,17 @@ impl Administration {
         self.hardware.ipv4 = "dhcp".into();
     }
 
+    pub fn create_guest(&mut self, kind: backend::Kind) {
+        let (category, label) = match kind {
+            backend::Kind::Vm => ("VM", "Créer une VM"),
+            backend::Kind::Container => ("LXC", "Créer un conteneur"),
+        };
+        if let Some(index) = ACTIONS.iter().position(|a| a.category == category && a.label == label) {
+            self.choose(index);
+            self.inputs.remove("guest");
+        }
+    }
+
     pub fn guest(&mut self, node: &str, key: &GuestKey) {
         let category = key.kind.label();
         let label = if key.kind == backend::Kind::Vm { "Matériel et options" } else { "Configuration" };
@@ -642,6 +653,17 @@ mod tests {
                     state.fields(ui,a,&demo);
                 });
             });
+        }
+    }
+
+    #[test]
+    fn creation_buttons_select_the_correct_wizard_without_submitting() {
+        let mut state = Administration::default();
+        for (kind, label) in [(backend::Kind::Vm, "Créer une VM"), (backend::Kind::Container, "Créer un conteneur")] {
+            state.create_guest(kind);
+            assert_eq!(ACTIONS[state.selection].label, label);
+            assert_eq!(state.step, 0);
+            assert!(!state.load_view && state.review.is_none());
         }
     }
 

@@ -38,7 +38,7 @@ fn launch()->std::io::Result<Child> {
     Err(std::io::Error::other("Tray not supported"))
 }
 
-pub fn controls(ui:&mut egui::Ui,tray:&mut Option<Tray>) {
+pub fn poll(ui:&mut egui::Ui,tray:&mut Option<Tray>) {
     if let Some(icon)=tray {
         let minimized=ui.input(|i|i.viewport().minimized);
         if !matches!(icon.0.try_wait(),Ok(None)) || minimized==Some(false) && ui.input(|i| i.focused) {
@@ -46,9 +46,17 @@ pub fn controls(ui:&mut egui::Ui,tray:&mut Option<Tray>) {
             ui.ctx().send_viewport_cmd(egui::ViewportCommand::Minimized(false));
             ui.ctx().send_viewport_cmd(egui::ViewportCommand::Focus);
         } else { ui.ctx().request_repaint_after(Duration::from_millis(300)); }
-    } else if ui.small_button("−").on_hover_text(tr("Minimize to tray")).clicked() {
+    }
+}
+
+pub fn minimize_button(ui:&mut egui::Ui,tray:&mut Option<Tray>) {
+    if tray.is_none() && ui.button(tr("Minimize to tray")).clicked() {
         *tray=launch().ok().map(Tray);
-        ui.ctx().send_viewport_cmd(egui::ViewportCommand::Minimized(true));
-        ui.ctx().request_repaint_after(Duration::from_millis(400));
+        if tray.is_some() {
+            ui.ctx().send_viewport_cmd(egui::ViewportCommand::Minimized(true));
+            ui.ctx().request_repaint_after(Duration::from_millis(400));
+        } else {
+            ui.ctx().send_viewport_cmd(egui::ViewportCommand::Minimized(true));
+        }
     }
 }

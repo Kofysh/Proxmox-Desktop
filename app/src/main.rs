@@ -64,6 +64,7 @@ fn main() -> eframe::Result {
                     app.admin.demo_wizard();
                 }
                 if std::env::args().any(|a| a == "--hosts") { app.page = Page::Hosts; }
+                if std::env::args().any(|a| a == "--settings") { app.settings_open = true; }
             } else {
                 app.startup(&cc.egui_ctx);
             }
@@ -205,6 +206,7 @@ struct Desktop {
     admin: admin::Administration,
     transfer: Option<pve::Transfer>,
     tray: Option<tray::Tray>,
+    settings_open: bool,
     pbs_open: bool,
     pbs: admin::pbs::BackupServer,
     finder: bool,
@@ -664,16 +666,17 @@ impl Desktop {
         }
     }
 
-    fn server_tabs(&mut self, ui: &mut egui::Ui) {
+    fn server_menu(&mut self, ui: &mut egui::Ui) {
         if self.session.is_none() && self.parked.is_empty() {
             return;
         }
         let mut selected = None;
         let mut add = false;
         let can_switch = self.can_switch_workspace();
-        ui.horizontal_wrapped(|ui| {
-            let current = if self.inventory.is_some() { self.workspace_label() } else { crate::language::tr("New connection").into() };
+        ui.menu_button(tr("Servers"), |ui| {
+            let current = if self.inventory.is_some() { self.workspace_label() } else { tr("New connection").into() };
             ui.label(egui::RichText::new(current).strong());
+            ui.separator();
             for (index, server) in self.parked.iter().enumerate() {
                 let label = if server.inventory_fresh(Instant::now()) {
                     server.workspace_label()
@@ -682,10 +685,12 @@ impl Desktop {
                 };
                 if ui.add_enabled(can_switch && server.can_switch_workspace(), egui::Button::new(label)).clicked() {
                     selected = Some(index);
+                    ui.close();
                 }
             }
-            if self.session.is_some() && ui.add_enabled(can_switch, egui::Button::new(crate::language::tr("+ Server"))).clicked() {
+            if self.session.is_some() && ui.add_enabled(can_switch, egui::Button::new(tr("+ Server"))).clicked() {
                 add = true;
+                ui.close();
             }
         });
         if let Some(index) = selected {
@@ -693,7 +698,6 @@ impl Desktop {
         } else if add {
             self.new_connection();
         }
-        ui.separator();
     }
 
     fn refresh(&mut self, ctx: &egui::Context) {
@@ -842,6 +846,7 @@ impl eframe::App for Desktop {
             ui.ctx().request_repaint_after(Duration::from_secs(1));
         }
         self.poll();
+        self.preference_tick(ui);
         for server in &mut self.parked {
             server.poll();
             server.live_update(ui.ctx(), Instant::now());
@@ -853,7 +858,6 @@ impl eframe::App for Desktop {
         egui::CentralPanel::default()
             .frame(egui::Frame::NONE.fill(ui.visuals().panel_fill))
             .show_inside(ui, |ui| {
-                self.preferences(ui);
                 #[cfg(all(feature = "embedded-console", any(windows, target_os = "linux")))]
                 if preferences::readonly() {
                     self.viewers.clear();
@@ -870,34 +874,18 @@ impl eframe::App for Desktop {
                         }
                     });
                 }
-                self.server_tabs(ui);
                 #[cfg(all(feature = "embedded-console", any(windows, target_os = "linux")))]
                 console_window::tabs(ui,&mut self.viewers);
-                self.finder_ui(ui);
-                self.management_ui(ui);
-                self.backup_server(ui);
                 if self.page != Page::Administration { self.admin.dismiss(); }
-                if let (Some(session), Some(snapshot)) = (self.session.clone(), self.inventory.as_ref()) {
-                    let mut terminal = None;
-                    ui.horizontal_wrapped(|ui| {
-                        ui.menu_button(crate::language::tr("Host terminal"), |ui| {
-                            for (name, status) in &snapshot.hosts {
-                                if ui.add_enabled(!preferences::readonly() && status == "online" && self.work.is_none(), egui::Button::new(name.as_str())).clicked() {
-                                    terminal = Some(name.clone());
-                                    ui.close();
-                                }
-                            }
-                        });
-                    });
-                    if let Some(node) = terminal {
-                        self.start_work(ui.ctx(), WorkKind::Console, "Opening terminal…", move || session.terminal(&node));
-                    }
-                }
                 if self.inventory.is_some() {
                     self.workspace(ui);
                 } else {
                     self.connection(ui);
                 }
+                self.preferences(ui);
+                self.finder_ui(ui);
+                self.management_ui(ui);
+                self.backup_server(ui);
             });
         self.power_dialog(ui.ctx());
         self.live_update(ui.ctx(), Instant::now());
