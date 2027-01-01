@@ -175,7 +175,15 @@ pub struct SecondFactor {
     challenge: TotpChallenge,
 }
 
+pub struct CertificateReview {
+    pub origin: String,
+    pub fingerprint: String,
+    pub previous: Option<String>,
+    pub credentials: Credentials,
+}
+
 pub enum Response {
+    Certificate(Box<CertificateReview>),
     BackupServer(Result<serde_json::Value,String>),
     Resources(crate::admin::Resources),
     Admin(Result<serde_json::Value, String>, bool),
@@ -241,9 +249,10 @@ pub fn server_origin(input: &str) -> Result<String, &'static str> {
 }
 
 pub fn connect(base: String, credentials: Credentials) -> Response {
-    let client = match credentials {
-        Credentials::Password { username, password } => Client::login(&base, &username, &password),
-        Credentials::Token { id, secret } => Client::token(&base, &id, &secret)
+    let pin = crate::preferences::certificate_pin(&base);
+    let client = match &credentials {
+        Credentials::Password { username, password } => Client::login_with_pin(&base, username, password, pin.as_deref()),
+        Credentials::Token { id, secret } => Client::token_with_pin(&base, id, secret, pin.as_deref())
             .map(LoginOutcome::Authenticated),
     };
     match client {
@@ -252,6 +261,14 @@ pub fn connect(base: String, credentials: Credentials) -> Response {
             base,
             challenge,
         })),
+        Err(Error::Transport(error)) if error.is_connect() => {
+            match pve::inspect_certificate(&base) {
+                Some(fingerprint) if pin.as_ref() != Some(&fingerprint) => Response::Certificate(Box::new(CertificateReview {
+                    origin: base, fingerprint, previous: pin, credentials,
+                })),
+                _ => Response::Failed("Connection failed. Check the server address and network."),
+            }
+        }
         Err(Error::InvalidCredentials) => {
             Response::Failed("Check the username, realm, or API token format.")
         }

@@ -2,6 +2,8 @@ name: Publish desktop release
 on:
   push:
     tags: ['v*.*.*']
+    branches: [main]
+    paths: ['releases/*.md']
   workflow_dispatch:
 concurrency:
   group: desktop-publish

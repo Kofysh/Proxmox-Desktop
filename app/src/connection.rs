@@ -1,5 +1,5 @@
 use super::*;
-use crate::KeyringAction;
+use crate::{KeyringAction, WorkKind, backend, preferences, tr};
 use egui::{Align2, Pos2, Rect, Shape, Stroke, pos2, vec2};
 
 /// Three exploded rack units, drawn in a shared isometric projection so the print scales
@@ -180,7 +180,9 @@ impl Desktop {
                                     brand(ui);
                                     ui.add_space(15.0);
                                 }
-                                if self.second_factor.is_some() {
+                                if self.certificate_review.is_some() {
+                                    self.certificate_form(ui);
+                                } else if self.second_factor.is_some() {
                                     ui.label(display(crate::language::tr("Two-factor authentication"), 34.0));
                                     muted(ui, crate::language::tr("Enter the code from your authenticator app."));
                                     ui.add_space(15.0);
@@ -214,6 +216,44 @@ impl Desktop {
                     });
                 });
             });
+    }
+
+    fn certificate_form(&mut self, ui: &mut Ui) {
+        let Some(review) = self.certificate_review.as_ref() else { return; };
+        let changed = review.previous.is_some();
+        ui.label(display(tr(if changed { "Server certificate changed" } else { "Verify server certificate" }), 29.0));
+        ui.label(RichText::new(&review.origin).strong());
+        ui.add_space(6.0);
+        ui.colored_label(amber(), tr(if changed {
+            "The certificate no longer matches the saved fingerprint. Verify the replacement before reconnecting."
+        } else {
+            "This server uses a certificate that your computer does not trust."
+        }));
+        if let Some(previous) = &review.previous {
+            ui.small(tr("Previously trusted SHA-256"));
+            ui.add(egui::Label::new(RichText::new(previous).monospace().size(12.0)).wrap().selectable(true));
+        }
+        ui.small(tr("Presented SHA-256 fingerprint"));
+        ui.add(egui::Label::new(RichText::new(&review.fingerprint).monospace().size(12.0)).wrap().selectable(true));
+        if ui.button(tr("Copy fingerprint")).clicked() { ui.ctx().copy_text(review.fingerprint.clone()); }
+        muted(ui, tr("Compare the fingerprint with the certificate shown in your Proxmox node or its local console. Do not approve an unexpected change."));
+        ui.checkbox(&mut self.certificate_verified, tr("I verified the fingerprint independently"));
+        let accept = ui.add_enabled(self.certificate_verified && self.work.is_none(), primary(tr("Trust and connect")).min_size(vec2(ui.available_width(),40.0))).clicked();
+        let cancel = ui.button(tr("Cancel")).clicked();
+        if cancel {
+            self.certificate_review = None;
+            self.certificate_verified = false;
+        } else if accept {
+            let review = self.certificate_review.take().unwrap();
+            self.certificate_verified = false;
+            if !preferences::trust_certificate(&review.origin, review.previous.as_deref(), &review.fingerprint) {
+                self.notify("Could not save the trusted certificate. Reconnect and verify it again.", true);
+                return;
+            }
+            self.start_work(ui.ctx(), WorkKind::Connect, "Connecting and loading inventory…", move || {
+                backend::connect(review.origin, review.credentials)
+            });
+        }
     }
 
     fn totp_form(&mut self, ui: &mut Ui) {

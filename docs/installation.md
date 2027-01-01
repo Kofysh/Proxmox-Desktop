@@ -21,12 +21,18 @@ Dans **Stockage → Importer une ISO ou un modèle**, glissez un fichier local o
 
 La démonstration affiche un inventaire fictif et les formulaires. Lancez-la avec `cargo run --locked -- --demo --administration`. La création de volumes ZFS, LVM et LVM-thin peut effacer les données des disques sélectionnés. Vérifiez les périphériques et vos sauvegardes avant de confirmer. Consultez le [guide 0.1.0](Proxmox-Desktop-01.md) pour les opérations sur les invités et les sauvegardes. Les champs avancés tels que les options des cartes réseau acceptent la syntaxe de l’API Proxmox VE.
 
+## Certificats Proxmox autosignés
+
+Le client tente d’abord la connexion HTTPS avec les autorités de confiance du système. Si le serveur présente un certificat non approuvé, la connexion est interrompue et l’empreinte SHA-256 est affichée. Vérifiez-la depuis une source indépendante, par exemple l’interface de gestion des certificats du nœud ou sa console locale. Approuvez-la dans le client pour ce serveur uniquement. La connexion suivante vérifie l’empreinte exacte et la signature TLS du serveur. Aucun certificat n’est installé dans le système.
+
+Si le certificat est renouvelé ou remplacé, la connexion est bloquée jusqu’à la vérification de la nouvelle empreinte. Les préférences permettent de consulter et d’oublier les empreintes approuvées. Cette approbation manuelle remplace la vérification de chaîne, de nom et de dates pour ce certificat précis. Les certificats approuvés ne sont pas transmis aux navigateurs externes ni aux WebView des consoles.
+
 ## Installer sous Linux
 
 Pour un bureau Linux x86-64 ou ARM64 avec Flatpak, téléchargez le fichier `.flatpak` et lancez les commandes suivantes dans le dossier du téléchargement. Le premier lancement nécessite le runtime Freedesktop 26.08, que Flatpak peut télécharger depuis Flathub.
 
 ```sh
-flatpak install --user ./proxmox-desktop-0.1.0-linux-x64.flatpak
+flatpak install --user ./proxmox-desktop-0.1.1-linux-x64.flatpak
 flatpak run io.github.Kofysh.ProxmoxDesktop
 ```
 
@@ -34,7 +40,7 @@ Des paquets natifs sont également disponibles pour Debian et Ubuntu (`.deb`), F
 
 ## Lancer la version portable
 
-Pour ARM64, remplacez `x64` par `arm64` dans les noms de fichiers, y compris pour Flatpak. Les archives portables x64 sont `proxmox-desktop-0.1.0-windows-x64.zip` et `proxmox-desktop-0.1.0-linux-x64.tar.gz`.
+Pour ARM64, remplacez `x64` par `arm64` dans les noms de fichiers, y compris pour Flatpak. Les archives portables x64 sont `proxmox-desktop-0.1.1-windows-x64.zip` et `proxmox-desktop-0.1.1-linux-x64.tar.gz`.
 
 - **Windows x64 ou ARM64** — extrayez le ZIP puis ouvrez `proxmox-desktop.exe`.
 - **Linux x86-64 ou ARM64** — extrayez le fichier `.tar.gz`, ouvrez le dossier extrait et lancez `./proxmox-desktop` dans une session graphique X11 ou Wayland avec OpenGL.

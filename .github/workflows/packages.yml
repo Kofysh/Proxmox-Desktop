@@ -65,6 +65,14 @@ jobs:
         run: |
           sudo apt-get update
           sudo apt-get install -y libsecret-tools flatpak libwayland-dev libxkbcommon-dev libx11-dev
+      - name: Generate local TLS test certificate
+        if: runner.os == 'Linux'
+        run: |
+          fixture="$RUNNER_TEMP/pve-tls-fixture"
+          mkdir -p "$fixture"
+          openssl req -x509 -newkey rsa:2048 -nodes -days 1 -subj '/CN=pve.test' -addext 'subjectAltName=DNS:pve.test' -keyout "$fixture/key.pem" -out "$fixture/cert.pem" >/dev/null 2>&1
+          echo "PVE_TLS_FIXTURE_CERT=$fixture/cert.pem" >> "$GITHUB_ENV"
+          echo "PVE_TLS_FIXTURE_KEY=$fixture/key.pem" >> "$GITHUB_ENV"
       - name: Test
         run: cargo +stable test --workspace --locked --target ${{ matrix.target }}
       - name: Build

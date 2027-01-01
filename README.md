@@ -36,9 +36,9 @@ Select **Administration** in the Rust client to manage the active server through
 
 [![Native administration workspace with resource navigation and guest inventory](docs/screenshots/administration.png)](docs/screenshots/administration.png)
 
-[Guide 0.1.0 en français](docs/Proxmox-Desktop-01.md) · [Wiki](https://github.com/Kofysh/Proxmox-Desktop/wiki) · [Available operations](crates/pve/src/admin.txt) · [Development builds](https://github.com/Kofysh/Proxmox-Desktop/actions/workflows/packages.yml)
+[Guide 0.1.1 en français](docs/Proxmox-Desktop-01.md) · [Wiki](https://github.com/Kofysh/Proxmox-Desktop/wiki) · [Available operations](crates/pve/src/admin.txt) · [Development builds](https://github.com/Kofysh/Proxmox-Desktop/actions/workflows/packages.yml)
 
-## Windows and Linux 0.1.0
+## Windows and Linux 0.1.1
 
 **[Windows and Linux downloads](https://github.com/Kofysh/Proxmox-Desktop/releases)** · [Installation guide](docs/installation.md)
 

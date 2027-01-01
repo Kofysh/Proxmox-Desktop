@@ -384,41 +384,79 @@ impl Administration {
         if changed { self.invalidate(); }
     }
 
+    pub(crate) fn quick_menu(&mut self, ui: &mut egui::Ui) -> bool {
+        let mut next = None;
+        ui.menu_button(tr("Quick access"), |ui| {
+            for (section, categories) in [
+                ("Infrastructure", &["Datacenter", "Cluster", "Nœuds", "VM", "LXC"][..]),
+                ("Management", &["Stockage", "Disques", "Réseau", "SDN", "Sauvegardes", "Accès", "Pare-feu"][..]),
+                ("Monitoring", &["HA", "Réplication", "Ceph", "Mises à jour", "Tâches", "Matériel", "Notifications"][..]),
+            ] {
+                ui.strong(tr(section));
+                for category in categories {
+                    if let Some(index) = ACTIONS.iter().position(|a| a.category == *category) {
+                        if ui.button(local(category)).clicked() { next = Some(index); ui.close(); }
+                    }
+                }
+                ui.separator();
+            }
+        });
+        if let Some(index) = next { self.choose(index); true } else { false }
+    }
+
     fn menu(&mut self, ui: &mut egui::Ui) {
         let mut next = None;
         let active = &ACTIONS[self.selection];
-        ui.horizontal_wrapped(|ui| {
-            let mut last = "";
-            for (index,a) in ACTIONS.iter().enumerate() {
-                if last == a.category { continue; }
-                last = a.category;
-                if ui.selectable_label(active.category == a.category, local(a.category)).clicked() { next = Some(index); }
+        ui.group(|ui| {
+            ui.horizontal_wrapped(|ui| {
+                ui.label(tr("Category"));
+                egui::ComboBox::from_id_salt("admin_category").selected_text(local(active.category)).width(160.0).show_ui(ui, |ui| {
+                    let mut last = "";
+                    for (index, a) in ACTIONS.iter().enumerate() {
+                        if last == a.category { continue; }
+                        last = a.category;
+                        if ui.selectable_label(active.category == a.category, local(a.category)).clicked() { next = Some(index); }
+                    }
+                });
+                ui.menu_button(format!("{} ▾", tr("Choose an operation")), |ui| {
+                    egui::ScrollArea::vertical().id_salt("admin_operation_menu").max_height(380.0).show(ui, |ui| {
+                        for writes in [false, true] {
+                            ui.strong(tr(if writes { "Changes" } else { "Read operations" }));
+                            for (index, a) in ACTIONS.iter().enumerate() {
+                                if a.category == active.category && a.writes() == writes {
+                                    if ui.selectable_label(index == self.selection, local(a.label)).clicked() {
+                                        next = Some(index); ui.close();
+                                    }
+                                }
+                            }
+                            ui.separator();
+                        }
+                    });
+                });
+                ui.label(egui::RichText::new(local(active.label)).strong());
+            });
+            ui.horizontal_wrapped(|ui| {
+                ui.add(egui::TextEdit::singleline(&mut self.search).hint_text(tr("Search operations")).desired_width(245.0));
+                if !self.search.is_empty() && ui.button("×").clicked() { self.search.clear(); }
+                if let Some((node, upid)) = self.last_task.clone() && ui.button(local("Journal de la dernière tâche")).clicked() {
+                    self.choose(ACTIONS.iter().position(|a| a.category == "Tâches" && a.label == "Journal").unwrap());
+                    self.inputs.insert("node".into(), node);
+                    self.inputs.insert("upid".into(), upid);
+                }
+            });
+            let needle = self.search.trim().to_lowercase();
+            if !needle.is_empty() {
+                egui::ScrollArea::vertical().id_salt("admin_search_results").max_height(200.0).show(ui, |ui| {
+                    for (index, a) in ACTIONS.iter().enumerate() {
+                        let title = format!("{} · {}", local(a.category), local(a.label));
+                        if title.to_lowercase().contains(&needle) && ui.selectable_label(index == self.selection, title).clicked() {
+                            next = Some(index);
+                        }
+                    }
+                });
             }
         });
-        ui.separator();
-        ui.horizontal_wrapped(|ui| {
-            ui.add(egui::TextEdit::singleline(&mut self.search).hint_text(local("Chercher une action…")).desired_width(205.));
-            if let Some((node,upid)) = self.last_task.clone() && ui.button(local("Journal de la dernière tâche")).clicked() {
-                self.choose(ACTIONS.iter().position(|a| a.category == "Tâches" && a.label == "Journal").unwrap());
-                self.inputs.insert("node".into(),node);
-                self.inputs.insert("upid".into(),upid);
-            }
-        });
-        let needle = self.search.trim().to_lowercase();
-        ui.horizontal_wrapped(|ui| {
-            for (index,a) in ACTIONS.iter().enumerate() {
-                let name = if needle.is_empty() {
-                    if a.category != active.category { continue; }
-                    local(a.label).to_string()
-                } else {
-                    let title = format!("{} · {}",local(a.category),local(a.label));
-                    if !title.to_lowercase().contains(&needle) { continue; }
-                    title
-                };
-                if ui.selectable_label(index == self.selection,name).clicked() { next = Some(index); }
-            }
-        });
-        if let Some(i) = next { self.choose(i); }
+        if let Some(index) = next { self.choose(index); self.search.clear(); }
     }
 
     pub fn history_entry(&self, value: &Value) -> Option<Activity> {
