@@ -59,16 +59,16 @@ fn nav_icon(ui: &Ui, page: Page, center: egui::Pos2, color: Color32) {
 }
 
 impl Desktop {
-    pub fn workspace(&mut self, ui: &mut Ui) {
+    pub fn workspace(&mut self, ui: &mut Ui, frame: &eframe::Frame) {
         let wide = ui.available_width() >= 780.0;
         let navigation_frame = egui::Frame::new().fill(rail()).inner_margin(if wide {
-            egui::Margin::symmetric(14, 14)
+            egui::Margin::symmetric(14, 12)
         } else {
             egui::Margin::symmetric(12, 5)
         });
         if wide {
             egui::Panel::left("navigation")
-                .exact_size(246.0)
+                .exact_size(252.0)
                 .frame(navigation_frame)
                 .show_inside(ui, |ui| self.navigation(ui, true));
         } else {
@@ -92,6 +92,13 @@ impl Desktop {
                 egui::Margin::symmetric(12, 8)
             }))
             .show_inside(ui, |ui| {
+                #[cfg(all(feature = "embedded-console", any(windows, target_os = "linux")))]
+                {
+                    if self.settings_open || self.finder || self.pbs_open || self.management.dashboard || self.management.tools || self.confirmation.is_some() {
+                        self.consoles.leave();
+                    }
+                    if self.consoles.show(ui, frame) { return; }
+                }
                 let heading = match self.page {
                     Page::Administration => "Administration",
                     Page::Inventory => crate::language::tr("Inventory"),
@@ -191,8 +198,11 @@ impl Desktop {
                 }
                 if wide && page == Page::Activity { ui.add_space(8.0); caption(ui, crate::language::tr("Monitoring")); }
                 let active = app.page == page;
+                #[cfg(all(feature = "embedded-console", any(windows, target_os = "linux")))]
+                let active = active && !app.consoles.is_active();
                 if !wide {
                     if ui.selectable_label(active, label).clicked() {
+                        app.leave_console();
                         app.page = page;
                     }
                     continue;
@@ -252,6 +262,7 @@ impl Desktop {
                     .on_hover_cursor(egui::CursorIcon::PointingHand)
                     .clicked()
                 {
+                    app.leave_console();
                     app.page = page;
                 }
             }
@@ -285,8 +296,8 @@ impl Desktop {
                         ui.painter().circle_filled(r.center(), 3., if self.demo { coral() } else { emerald() });
                         ui.add(egui::Label::new(RichText::new(session).size(12.0)).truncate()).on_hover_text(session);
                     });
-                    if ui.add_sized([ui.available_width(), 30.0], egui::Button::new(crate::language::tr("Settings")).frame(false)).clicked() {
-                        self.settings_open = true;
+                    if navigation_action(ui, crate::tr("Settings"), self.settings_open) {
+                        self.leave_console(); self.settings_open = true;
                     }
                     disconnect(ui, self);
                 });
@@ -306,11 +317,12 @@ impl Desktop {
             ui.add_space(6.0);
             egui::ScrollArea::vertical().id_salt("navigation_scroll").auto_shrink([false, false]).show(ui, |ui| {
                 self.search_button(ui);
+                if self.finder { self.leave_console(); }
                 ui.add_space(10.0);
                 caption(ui, crate::language::tr("Infrastructure"));
                 links(ui, self);
                 ui.add_space(8.0);
-                if ui.add_enabled_ui(self.work.is_none(), |ui| self.admin.quick_menu(ui)).inner { self.page = Page::Administration; }
+                if ui.add_enabled_ui(self.work.is_none(), |ui| self.admin.quick_list(ui)).inner { self.leave_console(); self.page = Page::Administration; }
                 ui.add_space(8.0);
                 caption(ui, crate::language::tr("Tools"));
                 self.management_actions(ui);
@@ -327,7 +339,7 @@ impl Desktop {
                 links(ui, self);
                 self.server_menu(ui);
                 if ui.button(crate::language::tr("Search")).clicked() { self.finder = true; }
-                if ui.add_enabled_ui(self.work.is_none(), |ui| self.admin.quick_menu(ui)).inner { self.page = Page::Administration; }
+                if ui.add_enabled_ui(self.work.is_none(), |ui| self.admin.quick_menu(ui)).inner { self.leave_console(); self.page = Page::Administration; }
                 ui.menu_button(crate::language::tr("Tools"), |ui| {
                     ui.set_min_width(210.0);
                     self.management_actions(ui);
@@ -338,7 +350,7 @@ impl Desktop {
                         ui.add_enabled_ui(self.work.is_none(), |ui| self.admin.tree(ui,snapshot));
                     });
                 }
-                if ui.button(crate::language::tr("Settings")).clicked() { self.settings_open = true; }
+                if ui.button(crate::language::tr("Settings")).clicked() { self.leave_console(); self.settings_open = true; }
                 disconnect(ui, self);
             });
         }

@@ -9,7 +9,7 @@ use sha2::{Digest, Sha256};
 
 #[derive(Debug)]
 enum Mode {
-    Probe(Arc<Mutex<Option<String>>>),
+    Probe(Arc<Mutex<Option<Vec<u8>>>>),
     Pin(String),
 }
 
@@ -31,7 +31,7 @@ impl ServerCertVerifier for Verifier {
         let presented = fingerprint(leaf.as_ref());
         match &self.mode {
             Mode::Probe(slot) => {
-                if let Ok(mut slot) = slot.lock() { *slot = Some(presented); }
+                if let Ok(mut slot) = slot.lock() { *slot = Some(leaf.as_ref().to_vec()); }
                 // Stop during the handshake. No HTTP request or credential can be sent.
                 Err(TlsError::General("Certificate inspection".into()))
             }
@@ -72,7 +72,7 @@ pub(crate) fn pinned(expected: &str) -> Result<ClientConfig, super::Error> {
     config(Mode::Pin(expected.to_owned()))
 }
 
-pub fn inspect_certificate(base: &str) -> Option<String> {
+fn inspect_certificate_der(base: &str) -> Option<Vec<u8>> {
     let base = super::api_base(base).ok()?;
     let slot = Arc::new(Mutex::new(None));
     let tls = config(Mode::Probe(slot.clone())).ok()?;
@@ -80,6 +80,17 @@ pub fn inspect_certificate(base: &str) -> Option<String> {
     let _ = http.get(super::endpoint(&base, &["version"])).send();
     let observed = slot.lock().ok()?.take();
     observed
+}
+
+pub fn inspect_certificate(base: &str) -> Option<String> {
+    inspect_certificate_der(base).map(|der| fingerprint(&der))
+}
+
+/// Returns the exact certificate approved by the operator, without sending credentials.
+pub fn approved_certificate(base: &str, expected: &str) -> Result<Vec<u8>, super::Error> {
+    let der = inspect_certificate_der(base).ok_or(super::Error::InvalidCertificate)?;
+    if fingerprint(&der) != expected { return Err(super::Error::InvalidCertificate); }
+    Ok(der)
 }
 
 #[cfg(test)]
@@ -98,7 +109,7 @@ mod tests {
         let slot = Arc::new(Mutex::new(None));
         let probe = Verifier { mode: Mode::Probe(slot.clone()), algorithms };
         assert!(probe.verify_server_cert(&cert, &[], &name, &[], now).is_err());
-        assert_eq!(*slot.lock().unwrap(), Some(fingerprint(cert.as_ref())));
+        assert_eq!(*slot.lock().unwrap(), Some(cert.as_ref().to_vec()));
         assert!(pinned("invalid").is_err());
     }
     #[test]

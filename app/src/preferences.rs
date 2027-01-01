@@ -181,7 +181,7 @@ impl Desktop {
             let keys=[egui::Key::Num1,egui::Key::Num2,egui::Key::Num3,egui::Key::Num4,egui::Key::Num5,egui::Key::Num6,egui::Key::Num7,egui::Key::Num8,egui::Key::Num9];
             for (i,page) in [Page::Inventory,Page::Administration,Page::Hosts,Page::Activity].into_iter().enumerate(){
                 if let Some(key)=keys.get(cfg.shortcuts[i].wrapping_sub(1) as usize)
-                    && ui.input_mut(|input|input.consume_key(egui::Modifiers::ALT,*key)) { self.page=page; }
+                    && ui.input_mut(|input|input.consume_key(egui::Modifiers::ALT,*key)) { self.leave_console(); self.page=page; }
             }
         }
         drop(cfg);

@@ -360,7 +360,10 @@ impl Administration {
             }
             if key == "node" && action.category != "HA" && value.is_empty() && let Some((n,_)) = options.first() { *value = n.clone(); }
             ui.horizontal_wrapped(|ui| {
-                ui.add_sized([155.,22.], egui::Label::new(format!("{}{}",caption(key),if f.required {" *"} else {""}))).on_hover_text(key);
+                ui.allocate_ui_with_layout(egui::vec2(155., 30.), egui::Layout::left_to_right(egui::Align::Center), |ui| {
+                    ui.set_width(155.);
+                    ui.add(egui::Label::new(format!("{}{}",caption(key),if f.required {" *"} else {""})).truncate()).on_hover_text(key);
+                });
                 if key=="proto" && action.category=="Pare-feu" {
                     egui::ComboBox::from_id_salt("protocol").selected_text(if value.is_empty() {"Any"}else{value.as_str()}).show_ui(ui,|ui|{
                         for option in ["","tcp","udp","icmp","icmpv6","sctp","esp","ah","gre"] {
@@ -395,9 +398,32 @@ impl Administration {
         if changed { self.invalidate(); }
     }
 
+    pub(crate) fn quick_list(&mut self, ui: &mut egui::Ui) -> bool {
+        let mut next = None;
+        egui::CollapsingHeader::new(tr("Quick access")).id_salt("quick_access_inline")
+            .default_open(false).show(ui, |ui| {
+                for (section, categories) in [
+                    ("Infrastructure", &["Datacenter", "Cluster", "Nœuds", "VM", "LXC"][..]),
+                    ("Management", &["Stockage", "Disques", "Réseau", "SDN", "Sauvegardes", "Accès", "Pare-feu"][..]),
+                    ("Monitoring", &["HA", "Réplication", "Ceph", "Mises à jour", "Tâches", "Matériel", "Notifications"][..]),
+                ] {
+                    ui.weak(tr(section));
+                    for category in categories {
+                        if let Some(index) = ACTIONS.iter().position(|a| a.category == *category) {
+                            if crate::view::navigation_action(ui, local(category), ACTIONS[self.selection].category == *category) {
+                                next = Some(index);
+                            }
+                        }
+                    }
+                }
+            });
+        if let Some(index) = next { self.choose(index); true } else { false }
+    }
+
     pub(crate) fn quick_menu(&mut self, ui: &mut egui::Ui) -> bool {
         let mut next = None;
         ui.menu_button(tr("Quick access"), |ui| {
+            egui::ScrollArea::vertical().id_salt("quick_access_popup").max_height(380.0).show(ui, |ui| {
             for (section, categories) in [
                 ("Infrastructure", &["Datacenter", "Cluster", "Nœuds", "VM", "LXC"][..]),
                 ("Management", &["Stockage", "Disques", "Réseau", "SDN", "Sauvegardes", "Accès", "Pare-feu"][..]),
@@ -411,6 +437,7 @@ impl Administration {
                 }
                 ui.separator();
             }
+            });
         });
         if let Some(index) = next { self.choose(index); true } else { false }
     }
@@ -422,7 +449,7 @@ impl Administration {
             ui.set_width(ui.available_width());
             ui.horizontal_wrapped(|ui| {
                 ui.label(tr("Category"));
-                egui::ComboBox::from_id_salt("admin_category").selected_text(local(active.category)).width(160.0).show_ui(ui, |ui| {
+                egui::ComboBox::from_id_salt("admin_category").selected_text(local(active.category)).width(180.0).height(280.0).show_ui(ui, |ui| {
                     let mut last = "";
                     for (index, a) in ACTIONS.iter().enumerate() {
                         if last == a.category { continue; }
@@ -430,7 +457,7 @@ impl Administration {
                         if ui.selectable_label(active.category == a.category, local(a.category)).clicked() { next = Some(index); }
                     }
                 });
-                ui.menu_button(tr("Choose an operation"), |ui| {
+                ui.menu_button(local(active.label), |ui| {
                     egui::ScrollArea::vertical().id_salt("admin_operation_menu").max_height(380.0).show(ui, |ui| {
                         for writes in [false, true] {
                             ui.strong(tr(if writes { "Changes" } else { "Read operations" }));
@@ -445,7 +472,6 @@ impl Administration {
                         }
                     });
                 });
-                ui.label(egui::RichText::new(local(active.label)).strong());
             });
             ui.horizontal_wrapped(|ui| {
                 ui.add(egui::TextEdit::singleline(&mut self.search).hint_text(tr("Search operations")).desired_width(245.0));

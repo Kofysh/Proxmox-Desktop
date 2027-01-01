@@ -1,242 +1,371 @@
-use std::{
-    io::{BufRead, Read, Write},
-    process::{Command, Stdio},
-    sync::mpsc,
-    thread,
-    time::Duration,
-};
-use tao::{
-    dpi::LogicalSize,
-    event::{Event, WindowEvent},
-    event_loop::{ControlFlow, EventLoop},
-    window::WindowBuilder,
-};
+use std::{sync::{Arc, atomic::{AtomicBool, Ordering}}, time::Duration};
+
+use base64::{Engine as _, engine::general_purpose::STANDARD};
+use eframe::egui;
 use url::Url;
-use wry::{NewWindowResponse, WebViewBuilder};
+use wry::{NewWindowResponse, WebView, WebViewBuilder};
 
 const MAX_TICKET_LENGTH: usize = 8192;
 
 fn valid_console_url(input: &str) -> Option<Url> {
     let url = Url::parse(input).ok()?;
-    if url.scheme() != "https"
-        || url.host().is_none()
-        || !url.username().is_empty()
-        || url.password().is_some()
-        || url.path() != "/"
-        || url.fragment().is_some()
-    {
+    if url.scheme() != "https" || url.host().is_none() || !url.username().is_empty()
+        || url.password().is_some() || url.path() != "/" || url.fragment().is_some() {
         return None;
     }
     let params: Vec<_> = url.query_pairs().collect();
-    if params.iter().any(|(key, _)| !matches!(key.as_ref(), "console" | "novnc" | "xtermjs" | "node" | "vmid")) {
-        return None;
-    }
     let get = |key| params.iter().find(|(k, _)| k == key).map(|(_, v)| v.as_ref());
-    if get("console") == Some("shell") && get("xtermjs") == Some("1")
-        && !get("node")?.is_empty() && params.len() == 3 {
-        return Some(url);
+    if get("node")?.is_empty() { return None; }
+    match (get("console"), get("novnc"), get("xtermjs"), params.len()) {
+        (Some("shell"), None, Some("1"), 3) => Some(url),
+        (Some("kvm"), Some("1"), None, 4) | (Some("lxc"), None, Some("1"), 4)
+            if get("vmid")?.parse::<u64>().is_ok() => Some(url),
+        _ => None,
     }
-    let viewer = matches!((get("console"), get("novnc"), get("xtermjs")),
-        (Some("kvm"), Some("1"), None) | (Some("lxc"), None, Some("1")));
-    if !viewer || params.len() != 4 || get("node")?.is_empty() || get("vmid")?.parse::<u64>().is_err() {
-        return None;
-    }
-    Some(url)
 }
 
-fn navigation_allowed(origin: &url::Origin, candidate: &str) -> bool {
-    candidate == "about:blank" || valid_console_url(candidate).is_some_and(|next| {
-        &next.origin() == origin && next.username().is_empty() && next.password().is_none()
+fn navigation_allowed(target: &Url, candidate: &str) -> bool {
+    candidate == "about:blank" || valid_console_url(candidate).as_ref() == Some(target)
+}
+
+#[cfg(any(windows, test))]
+fn tls_origin_matches(target: &Url, candidate: &str) -> bool {
+    Url::parse(candidate).is_ok_and(|url| {
+        matches!(url.scheme(), "https" | "wss") && url.host() == target.host()
+            && url.port_or_known_default() == target.port_or_known_default()
+            && url.username().is_empty() && url.password().is_none()
     })
 }
 
-pub struct Viewer(std::process::Child, String, String);
-impl Viewer {
-    fn command(&mut self,code:u8) {
-        if let Some(input)=self.0.stdin.as_mut() { let _=input.write_all(&[code]); }
-    }
-    pub fn active(&mut self) -> bool { matches!(self.0.try_wait(), Ok(None)) }
+pub struct Request {
+    url: Url,
+    ticket: String,
+    certificate: Option<Vec<u8>>,
 }
-impl Drop for Viewer {
-    fn drop(&mut self) {
-        if self.active() {
-            let _ = self.0.kill();
-            let _ = self.0.wait();
+
+impl Request {
+    pub fn new(url: Url, ticket: String, certificate: Option<Vec<u8>>) -> Option<Self> {
+        valid_console_url(url.as_str())?;
+        if ticket.len() > MAX_TICKET_LENGTH || (!ticket.is_empty()
+            && (!ticket.starts_with("PVE:") || ticket.starts_with("PVE:!tfa!")
+                || ticket.bytes().any(|b| !b.is_ascii_graphic() || matches!(b, b';' | b',')))) {
+            return None;
+        }
+        Some(Self { url, ticket, certificate })
+    }
+
+    fn caption(&self) -> String {
+        let params: std::collections::HashMap<_, _> = self.url.query_pairs().collect();
+        let kind = match params["console"].as_ref() { "kvm" => "VM", "lxc" => "LXC", _ => "Shell" };
+        match params.get("vmid") {
+            Some(id) => format!("{} · {kind} {id}", params["node"]),
+            None => format!("{} · {kind}", params["node"]),
         }
     }
 }
 
-pub fn launch(url: &Url, ticket: &str) -> Result<Viewer, ()> {
-    if valid_console_url(url.as_str()).is_none() || ticket.len() > MAX_TICKET_LENGTH {
-        return Err(());
+#[cfg(target_os = "linux")]
+pub fn pump() {
+    if gtk::is_initialized_main_thread() {
+        for _ in 0..64 {
+            if !gtk::events_pending() { break; }
+            gtk::main_iteration_do(false);
+        }
     }
-    let mut child = Command::new(std::env::current_exe().map_err(|_| ())?)
-        .arg("--console-window")
-        .arg(url.as_str())
-        .stdin(Stdio::piped())
-        .stdout(Stdio::piped())
-        .stderr(Stdio::null())
-        .spawn()
-        .map_err(|_| ())?;
-    let wrote = child.stdin.as_mut().is_some_and(|pipe| writeln!(pipe,"{ticket}").is_ok());
-    if !wrote {
-        let _ = child.kill();
-        let _ = child.wait();
-        return Err(());
+}
+#[cfg(not(target_os = "linux"))]
+pub fn pump() {}
+
+#[cfg(target_os = "linux")]
+fn init_platform() -> Result<(), String> {
+    if gtk::is_initialized_main_thread() { return Ok(()); }
+    if std::env::var_os("DISPLAY").is_none() {
+        return Err(crate::tr("Integrated consoles require X11 or XWayland on Linux.").into());
     }
-    let Some(mut output) = child.stdout.take() else {
-        let _ = child.kill();
-        let _ = child.wait();
-        return Err(());
+    gtk::gdk::set_allowed_backends("x11");
+    gtk::init().map_err(|error| error.to_string())
+}
+#[cfg(not(target_os = "linux"))]
+fn init_platform() -> Result<(), String> { Ok(()) }
+
+#[cfg(target_os = "linux")]
+fn install_certificate(view: &WebView, request: &Request) -> Result<(), String> {
+    use webkit2gtk::{WebContextExt, WebViewExt};
+    use wry::WebViewExtUnix;
+    if let Some(der) = &request.certificate {
+        let encoded = STANDARD.encode(der);
+        let lines = encoded.as_bytes().chunks(64).map(|line| std::str::from_utf8(line).expect("base64 ASCII")).collect::<Vec<_>>().join("\n");
+        let pem = format!("-----BEGIN CERTIFICATE-----\n{lines}\n-----END CERTIFICATE-----\n");
+        let certificate = gio::TlsCertificate::from_pem(&pem).map_err(|e| e.to_string())?;
+        let context = view.webview().context().ok_or("Missing private WebKit context")?;
+        let host = request.url.host_str().ok_or("Invalid host")?.trim_matches(['[', ']']);
+        context.allow_tls_certificate_for_host(&certificate, host);
+    }
+    Ok(())
+}
+
+#[cfg(windows)]
+fn install_certificate(view: &WebView, request: &Request) -> Result<(), String> {
+    use webview2_com::{ServerCertificateErrorDetectedEventHandler, take_pwstr};
+    use webview2_com::Microsoft::Web::WebView2::Win32::{
+        COREWEBVIEW2_SERVER_CERTIFICATE_ERROR_ACTION_ALWAYS_ALLOW,
+        COREWEBVIEW2_SERVER_CERTIFICATE_ERROR_ACTION_CANCEL, ICoreWebView2_14,
     };
-    let (tx, rx) = mpsc::channel();
-    thread::spawn(move || {
-        let mut ready = [0];
-        let _ = tx.send(output.read_exact(&mut ready).is_ok() && ready[0] == 1);
-    });
-    if rx.recv_timeout(Duration::from_secs(20)) != Ok(true) {
-        let _ = child.kill();
-        let _ = child.wait();
-        return Err(());
-    }
-    Ok(Viewer(child,caption(url),url.to_string()))
-}
-
-fn caption(url:&Url)->String {
-    let params: std::collections::HashMap<_,_> = url.query_pairs().collect();
-    format!("{} · {} {}",params["node"],params["console"],params.get("vmid").map(|v|v.as_ref()).unwrap_or(""))
-}
-
-pub fn tabs(ui:&mut eframe::egui::Ui, viewers:&mut Vec<Viewer>) {
-    if viewers.is_empty() {return;}
-    let mut close=None;
-    ui.horizontal_wrapped(|ui|{
-        ui.strong("Consoles");
-        for (i,v) in viewers.iter_mut().enumerate() {
-            ui.push_id(i, |ui| {
-                if ui.button(v.1.as_str()).clicked() {v.command(b's');}
-                if ui.small_button("⧉").on_hover_text(crate::tr("Copy console URL")).clicked() { ui.ctx().copy_text(v.2.clone()); }
-                if ui.small_button("⛶").on_hover_text(crate::tr("Full screen")).clicked() { v.command(b'f'); }
-                if ui.small_button("−").on_hover_text(crate::tr("Minimize")).clicked() { v.command(b'm'); }
-                if ui.small_button("×").on_hover_text(crate::tr("Close")).clicked() {close=Some(i);}
-            });
-        }
-    });
-    if let Some(i)=close { viewers.remove(i); }
-}
-
-pub fn run(input: &str) -> Result<(), Box<dyn std::error::Error>> {
-    let url = valid_console_url(input).ok_or("Invalid HTTPS console URL")?;
-    let mut ticket = String::new();
-    let mut input = std::io::BufReader::new(std::io::stdin());
-    input.by_ref().take((MAX_TICKET_LENGTH+2) as u64).read_line(&mut ticket)?;
-    let controlled=ticket.ends_with('\n');
-    if controlled {ticket.pop();}
-    let (tx,rx)=mpsc::channel();
-    if controlled {
-        thread::spawn(move || {
-            let mut cmd=[0];
-            while input.read_exact(&mut cmd).is_ok() {
-                if tx.send(cmd[0]).is_err(){return;}
-            }
-            let _=tx.send(b'q');
+    use windows_core::{Interface, PWSTR};
+    use wry::WebViewExtWindows;
+    let Some(expected) = request.certificate.clone() else { return Ok(()); };
+    let origin = request.url.clone();
+    let native: ICoreWebView2_14 = view.webview().cast().map_err(|e| e.to_string())?;
+    let callback = ServerCertificateErrorDetectedEventHandler::create(Box::new(move |_, args| {
+        let Some(args) = args else { return Ok(()); };
+        let mut uri = PWSTR::null();
+        unsafe { args.RequestUri(&mut uri)?; }
+        let same_origin = tls_origin_matches(&origin, &take_pwstr(uri));
+        let actual = unsafe { args.ServerCertificate() }.and_then(|cert| {
+            let mut pem = PWSTR::null();
+            unsafe { cert.ToPemEncoding(&mut pem)?; }
+            Ok(take_pwstr(pem))
+        }).ok().and_then(|pem| {
+            let base64: String = pem.lines().filter(|line| !line.starts_with("-----"))
+                .flat_map(|line| line.chars().filter(|c| !c.is_whitespace())).collect();
+            STANDARD.decode(base64).ok()
         });
-    }
-    if ticket.len() > MAX_TICKET_LENGTH || (!ticket.is_empty()
-        && (!ticket.starts_with("PVE:") || ticket.starts_with("PVE:!tfa!")
-            || ticket.bytes().any(|b| !b.is_ascii_graphic() || matches!(b, b';' | b','))))
-    {
-        return Err("Invalid console ticket".into());
-    }
-    let event_loop = EventLoop::new();
-    let icon = crate::app_icon();
-    let icon = tao::window::Icon::from_rgba(icon.rgba, icon.width, icon.height).ok();
-    let window = WindowBuilder::new()
-        .with_window_icon(icon)
-        .with_title(format!("Proxmox Desktop — {}",caption(&url)))
-        .with_inner_size(LogicalSize::new(1024.0, 700.0))
-        .build(&event_loop)?;
-    let origin = url.origin();
-    let builder = WebViewBuilder::new()
+        let action = if same_origin && actual.as_deref() == Some(expected.as_slice()) {
+            COREWEBVIEW2_SERVER_CERTIFICATE_ERROR_ACTION_ALWAYS_ALLOW
+        } else {
+            COREWEBVIEW2_SERVER_CERTIFICATE_ERROR_ACTION_CANCEL
+        };
+        unsafe { args.SetAction(action) }
+    }));
+    let mut token = 0;
+    unsafe { native.add_ServerCertificateErrorDetected(&callback, &mut token) }
+        .map_err(|error| error.to_string())
+}
+
+fn create(frame: &eframe::Frame, request: &Request, bounds: wry::Rect, activity: Arc<AtomicBool>) -> Result<WebView, String> {
+    init_platform()?;
+    let target = request.url.clone();
+    let view = WebViewBuilder::new()
         .with_incognito(true)
-        .with_navigation_handler(move |candidate| navigation_allowed(&origin, &candidate))
-        .with_new_window_req_handler(|_, _| NewWindowResponse::Deny);
-    #[cfg(windows)]
-    let webview = builder.build(&window)?;
-    #[cfg(target_os = "linux")]
-    let webview = {
-        use tao::platform::unix::WindowExtUnix;
-        use wry::WebViewBuilderExtUnix;
-        builder.build_gtk(window.default_vbox().ok_or("No GTK container")?)?
-    };
-    if !ticket.is_empty() {
-        let cookie = wry::cookie::Cookie::build(("PVEAuthCookie", ticket))
-            .domain(url.host_str().ok_or("No server host")?.trim_matches(['[', ']']).to_owned())
-            .path("/")
-            .secure(true)
-            .http_only(false)
-            .same_site(wry::cookie::SameSite::Lax)
-            .build();
-        webview.set_cookie(&cookie)?;
+        .with_visible(false)
+        .with_bounds(bounds)
+        .with_background_color((16, 20, 27, 255))
+        .with_initialization_script(r#"
+            (() => {
+                let last = 0;
+                const activity = () => {
+                    const now = Date.now();
+                    if (now - last > 1000) { last = now; window.ipc?.postMessage("console-activity"); }
+                };
+                for (const event of ["pointerdown", "keydown", "wheel"]) window.addEventListener(event, activity, {capture: true, passive: true});
+            })();
+        "#)
+        .with_ipc_handler(move |message| {
+            if message.body() == "console-activity" { activity.store(true, Ordering::Relaxed); }
+        })
+        .with_navigation_handler(move |candidate| navigation_allowed(&target, &candidate))
+        .with_new_window_req_handler(|_, _| NewWindowResponse::Deny)
+        .build_as_child(frame).map_err(|e| e.to_string())?;
+    install_certificate(&view, request)?;
+    if !request.ticket.is_empty() {
+        let cookie = wry::cookie::Cookie::build(("PVEAuthCookie", request.ticket.clone()))
+            .domain(request.url.host_str().ok_or("Invalid host")?.trim_matches(['[', ']']).to_owned())
+            .path("/").secure(true).http_only(false)
+            .same_site(wry::cookie::SameSite::Lax).build();
+        view.set_cookie(&cookie).map_err(|e| e.to_string())?;
     }
-    webview.load_url(url.as_str())?;
-    std::io::stdout().write_all(&[1])?;
-    std::io::stdout().flush()?;
-    event_loop.run(move |event, _, control_flow| {
-        let _keep_alive = (&window, &webview);
-        *control_flow = ControlFlow::WaitUntil(std::time::Instant::now()+Duration::from_millis(150));
-        while let Ok(command)=rx.try_recv() {
-            match command {
-                b's'=>{window.set_minimized(false);window.set_focus();}
-                b'm'=>window.set_minimized(true),
-                b'f'=>{
-                    window.set_minimized(false);
-                    let mode=window.fullscreen().is_none().then(||tao::window::Fullscreen::Borderless(window.current_monitor()));
-                    window.set_fullscreen(mode);
-                }
-                b'q'=>*control_flow=ControlFlow::Exit,
-                _=>{}
+    view.load_url(request.url.as_str()).map_err(|e| e.to_string())?;
+    Ok(view)
+}
+
+struct Viewer {
+    request: Request,
+    webview: Option<WebView>,
+    error: Option<String>,
+    bounds: Option<[i32; 4]>,
+    visible: bool,
+    activity: Arc<AtomicBool>,
+}
+
+impl Viewer {
+    fn hide(&mut self) {
+        if self.visible {
+            if let Some(view) = &self.webview {
+                let _ = view.set_visible(false);
+                let _ = view.focus_parent();
+            }
+            self.visible = false;
+        }
+    }
+
+    fn render(&mut self, ui: &mut egui::Ui, frame: &eframe::Frame) {
+        if let Some(error) = &self.error {
+            ui.label(egui::RichText::new(crate::tr("Unable to display console")).strong());
+            ui.label(error);
+            if ui.button(crate::tr("Retry")).clicked() { self.error = None; }
+            return;
+        }
+        let (rect, _) = ui.allocate_exact_size(ui.available_size().max(egui::vec2(1.0, 1.0)), egui::Sense::hover());
+        let ppp = ui.ctx().pixels_per_point();
+        let geometry = [
+            (rect.min.x * ppp).round() as i32, (rect.min.y * ppp).round() as i32,
+            (rect.width() * ppp).round().max(1.0) as i32, (rect.height() * ppp).round().max(1.0) as i32,
+        ];
+        let bounds = wry::Rect {
+            position: wry::dpi::PhysicalPosition::new(geometry[0], geometry[1]).into(),
+            size: wry::dpi::PhysicalSize::new(geometry[2] as u32, geometry[3] as u32).into(),
+        };
+        if self.webview.is_none() {
+            match create(frame, &self.request, bounds, self.activity.clone()) {
+                Ok(view) => self.webview = Some(view),
+                Err(error) => { self.error = Some(error); ui.ctx().request_repaint(); return; }
             }
         }
-        if let Event::WindowEvent { event: WindowEvent::CloseRequested, .. } = event {
-            *control_flow = ControlFlow::Exit;
+        if let Some(view) = &self.webview {
+            if self.bounds != Some(geometry) {
+                if let Err(error) = view.set_bounds(bounds) {
+                    self.error = Some(error.to_string());
+                    self.hide();
+                    ui.ctx().request_repaint();
+                    return;
+                }
+                self.bounds = Some(geometry);
+            }
+            if !self.visible {
+                if let Err(error) = view.set_visible(true) {
+                    self.error = Some(error.to_string());
+                    ui.ctx().request_repaint();
+                    return;
+                }
+                self.visible = true;
+                let _ = view.focus();
+            }
         }
-    })
+        ui.ctx().request_repaint_after(Duration::from_millis(16));
+    }
+}
+
+#[derive(Default)]
+pub struct Deck {
+    viewers: Vec<Viewer>,
+    active: Option<usize>,
+}
+
+impl Deck {
+    pub fn clear(&mut self) { self.viewers.clear(); self.active = None; }
+
+    pub fn leave(&mut self) {
+        if let Some(index) = self.active.take() {
+            if let Some(viewer) = self.viewers.get_mut(index) { viewer.hide(); }
+        }
+    }
+
+    pub fn open(&mut self, request: Request) {
+        self.leave();
+        if let Some(index) = self.viewers.iter().position(|v| v.request.url == request.url) {
+            let viewer = &mut self.viewers[index];
+            if viewer.error.is_some() || viewer.request.certificate != request.certificate {
+                viewer.webview = None;
+                viewer.error = None;
+                viewer.bounds = None;
+                viewer.request = request;
+            }
+            self.active = Some(index);
+        } else {
+            self.viewers.push(Viewer { request, webview: None, error: None, bounds: None, visible: false, activity: Arc::new(AtomicBool::new(false)) });
+            self.active = Some(self.viewers.len() - 1);
+        }
+    }
+
+    pub fn is_active(&self) -> bool { self.active.is_some() }
+
+    pub fn take_activity(&self) -> bool {
+        self.active.and_then(|i| self.viewers.get(i)).is_some_and(|viewer| viewer.activity.swap(false, Ordering::Relaxed))
+    }
+
+    pub fn show(&mut self, ui: &mut egui::Ui, frame: &eframe::Frame) -> bool {
+        if self.viewers.is_empty() { return false; }
+        ui.ctx().request_repaint_after(Duration::from_millis(33));
+        let mut choose = None;
+        let mut close = None;
+        let mut back = false;
+        ui.horizontal(|ui| {
+            if self.active.is_some() && ui.button(crate::tr("Back to workspace")).clicked() { back = true; }
+            ui.label(egui::RichText::new(crate::tr("Consoles")).strong());
+        });
+        egui::ScrollArea::horizontal().id_salt("console_tabs").auto_shrink([false, true]).show(ui, |ui| {
+            ui.horizontal(|ui| {
+                for (index, viewer) in self.viewers.iter().enumerate() {
+                    ui.push_id(index, |ui| {
+                        if ui.selectable_label(self.active == Some(index), viewer.request.caption()).clicked() { choose = Some(index); }
+                        if ui.small_button("×").on_hover_text(crate::tr("Close")).clicked() { close = Some(index); }
+                    });
+                }
+            });
+        });
+        if back { self.leave(); }
+        if let Some(index) = choose {
+            if self.active != Some(index) { self.leave(); self.active = Some(index); }
+        }
+        if let Some(index) = close {
+            let was_active = self.active == Some(index);
+            if was_active { self.leave(); }
+            self.viewers.remove(index);
+            if let Some(active) = self.active { if active > index { self.active = Some(active - 1); } }
+            if was_active && !self.viewers.is_empty() { self.active = Some(index.min(self.viewers.len() - 1)); }
+        }
+        ui.separator();
+        if let Some(index) = self.active {
+            if let Some(viewer) = self.viewers.get_mut(index) {
+                viewer.render(ui, frame);
+                return true;
+            }
+        }
+        false
+    }
+}
+
+#[cfg(feature = "console-fixture")]
+pub fn fixture_request() -> Option<Request> {
+    use std::io::Read;
+    let mut args = std::env::args().skip(1);
+    if args.next().as_deref() != Some("--console-fixture") { return None; }
+    let url = valid_console_url(&args.next().expect("fixture URL")).expect("valid fixture URL");
+    let pin = args.next().expect("fixture fingerprint");
+    let certificate = pve::approved_certificate(&url.origin().ascii_serialization(), &pin).expect("fixture certificate");
+    let mut ticket = String::new();
+    std::io::stdin().take((MAX_TICKET_LENGTH + 1) as u64).read_to_string(&mut ticket).expect("fixture ticket");
+    Some(Request::new(url, ticket, Some(certificate)).expect("fixture request"))
 }
 
 #[cfg(test)]
 mod tests {
     use super::*;
-
     #[test]
-    fn restricts_navigation_to_same_https_origin() {
-        let origin = Url::parse("https://pve:8006").unwrap().origin();
-        assert!(navigation_allowed(&origin, "https://pve:8006/?console=kvm&novnc=1&node=pve&vmid=100"));
-        for url in [
-            "https://pve:8006/",
-            "https://pve:8006/?console=kvm",
-            "https://pve:443/",
-            "https://other:8006/",
-            "http://pve:8006/",
-            "https://user@pve:8006/",
-            "file:///etc/hosts",
-        ] {
-            assert!(!navigation_allowed(&origin, url), "{url}");
-        }
+    fn restricts_console_navigation_and_certificate_origin() {
+        let url = Url::parse("https://pve:8006/?console=kvm&novnc=1&node=pve&vmid=100").unwrap();
+        assert!(navigation_allowed(&url, url.as_str()));
+        assert!(navigation_allowed(&url, "about:blank"));
+        assert!(!navigation_allowed(&url, "https://pve:8006/"));
+        assert!(!navigation_allowed(&url, "https://pve:8006/?console=kvm&novnc=1&node=pve&vmid=101"));
+        assert!(!navigation_allowed(&url, "https://other:8006/?console=kvm&novnc=1&node=pve&vmid=100"));
+        assert!(tls_origin_matches(&url, "wss://pve:8006/api2/json"));
+        assert!(!tls_origin_matches(&url, "https://pve:443/"));
+        assert!(!tls_origin_matches(&url, "https://other:8006/"));
+        assert!(!tls_origin_matches(&url, "http://pve:8006/"));
+        assert!(Request::new(url.clone(), "PVE:fixture".into(), None).is_some());
+        assert!(Request::new(url, "PVE:bad;cookie".into(), None).is_none());
     }
-
     #[test]
-    fn only_accepts_https_guest_console_urls() {
-        assert!(valid_console_url("https://pve:8006/?console=shell&xtermjs=1&node=pve").is_some());
-        assert!(valid_console_url("https://pve:8006/?console=kvm&novnc=1&vmid=100&node=pve").is_some());
-        assert!(valid_console_url("https://pve:8006/?console=lxc&xtermjs=1&vmid=100&node=pve").is_some());
+    fn validates_console_targets() {
         for url in [
-            "http://pve:8006/?console=kvm&novnc=1&vmid=100&node=pve",
-            "https://user:pass@pve:8006/?console=kvm&novnc=1&vmid=100&node=pve",
-            "https://pve:8006/?console=kvm&novnc=1&vmid=100&node=pve&token=secret",
+            "https://pve:8006/?console=shell&xtermjs=1&node=pve",
+            "https://pve:8006/?console=lxc&xtermjs=1&vmid=100&node=pve",
+        ] { assert!(valid_console_url(url).is_some()); }
+        for url in [
+            "http://pve:8006/?console=shell&xtermjs=1&node=pve",
             "https://pve:8006/?console=kvm&novnc=1&vmid=100&vmid=200",
-        ] {
-            assert!(valid_console_url(url).is_none());
-        }
+            "https://pve:8006/?console=kvm&novnc=1&vmid=100&node=pve&token=secret",
+        ] { assert!(valid_console_url(url).is_none()); }
     }
 }

@@ -115,8 +115,12 @@ fn host_guests(
             let wide = ui.available_width() >= 660.0;
             let name_width = (ui.available_width() - 390.0).max(100.0);
             let row = |ui: &mut Ui, id: &str, name: &str, status: Option<&str>| {
-                ui.add_sized([100.0, 30.0], egui::Label::new(id).truncate());
-                ui.add_sized([name_width, 30.0], egui::Label::new(name).truncate()).on_hover_text(name);
+                for (width, label) in [(100.0, id), (name_width, name)] {
+                    ui.allocate_ui_with_layout(egui::vec2(width, 30.0), egui::Layout::left_to_right(egui::Align::Center), |ui| {
+                        ui.set_width(width);
+                        ui.add(egui::Label::new(label).truncate()).on_hover_text(label);
+                    });
+                }
                 ui.allocate_ui_with_layout(
                     egui::vec2(100.0, 30.0),
                     egui::Layout::left_to_right(egui::Align::Center),
@@ -127,9 +131,11 @@ fn host_guests(
                 );
             };
             if wide {
-                ui.horizontal(|ui| {
-                    row(ui, crate::tr("ID"), crate::tr("Name"), None);
-                    muted(ui, crate::tr("Actions"));
+                egui::Frame::NONE.inner_margin(egui::Margin::symmetric(8, 0)).show(ui, |ui| {
+                    ui.horizontal(|ui| {
+                        row(ui, crate::tr("ID"), crate::tr("Name"), None);
+                        muted(ui, crate::tr("Actions"));
+                    });
                 });
                 ui.separator();
             }
@@ -138,7 +144,7 @@ fn host_guests(
                     egui::Frame::NONE
                         .fill(if idx % 2 == 0 { charcoal() } else { dark_card() })
                         .corner_radius(6)
-                        .inner_margin(egui::Margin::symmetric(8, 4))
+                        .inner_margin(egui::Margin::symmetric(8, 2))
                         .show(ui, |ui| {
                             ui.set_width(ui.available_width());
                             let mut actions = |ui: &mut Ui| {

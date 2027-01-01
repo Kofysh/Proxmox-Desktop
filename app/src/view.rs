@@ -17,9 +17,9 @@ pub fn sync_theme(ctx: &egui::Context, mode: u8) {
         ctx.request_repaint();
     }
 }
-fn charcoal() -> Color32 { if light() { Color32::from_rgb(246,247,249) } else { Color32::from_rgb(19, 22, 27) } }
-fn rail() -> Color32 { if light() { Color32::from_rgb(237,239,243) } else { Color32::from_rgb(13, 16, 20) } }
-fn dark_card() -> Color32 { if light() { Color32::from_rgb(255,255,255) } else { Color32::from_rgb(27, 32, 39) } }
+fn charcoal() -> Color32 { if light() { Color32::from_rgb(246,247,249) } else { Color32::from_rgb(21, 25, 32) } }
+fn rail() -> Color32 { if light() { Color32::from_rgb(237,239,243) } else { Color32::from_rgb(15, 19, 25) } }
+fn dark_card() -> Color32 { if light() { Color32::from_rgb(255,255,255) } else { Color32::from_rgb(29, 35, 44) } }
 fn dark_border() -> Color32 { if light() { Color32::from_rgb(215,220,227) } else { Color32::from_rgb(48, 55, 65) } }
 fn ivory() -> Color32 { if light() { Color32::from_rgb(25,31,40) } else { Color32::from_rgb(237, 240, 244) } }
 fn muted_ink() -> Color32 { if light() { Color32::from_rgb(85, 95, 109) } else { Color32::from_rgb(162, 173, 187) } }
@@ -37,20 +37,15 @@ fn display(text: impl Into<String>, size: f32) -> RichText {
 
 pub fn theme(ctx: &egui::Context) {
     let mut fonts = egui::FontDefinitions::default();
-    let body = egui::FontData::from_static(include_bytes!("../fonts/DM-Sans.ttf"));
-    let heading = egui::FontData::from_static(include_bytes!("../fonts/Bricolage-Grotesque.ttf"));
-    fonts.font_data.insert("DM Sans".into(), body.into());
-    fonts.font_data.insert("Bricolage".into(), heading.into());
-    let body_fonts = fonts
-        .families
-        .get_mut(&egui::FontFamily::Proportional)
-        .unwrap();
-    body_fonts.insert(0, "DM Sans".into());
+    let body = egui::FontData::from_static(include_bytes!("../fonts/InterVariable.ttf"));
+    let heading = egui::FontData::from_static(include_bytes!("../fonts/Inter-SemiBold.ttf"));
+    fonts.font_data.insert("Inter".into(), body.into());
+    fonts.font_data.insert("Inter Semibold".into(), heading.into());
+    let body_fonts = fonts.families.get_mut(&egui::FontFamily::Proportional).unwrap();
+    body_fonts.insert(0, "Inter".into());
     let mut display_fonts = body_fonts.clone();
-    display_fonts.insert(0, "Bricolage".into());
-    fonts
-        .families
-        .insert(egui::FontFamily::Name("display".into()), display_fonts);
+    display_fonts.insert(0, "Inter Semibold".into());
+    fonts.families.insert(egui::FontFamily::Name("display".into()), display_fonts);
     ctx.set_fonts(fonts);
 
     let mut visuals = if light() { egui::Visuals::light() } else { egui::Visuals::dark() };
@@ -94,12 +89,12 @@ pub fn theme(ctx: &egui::Context) {
     }
     ctx.set_visuals(visuals);
     ctx.global_style_mut(|style| {
-        style.spacing.item_spacing = egui::vec2(10.0, 8.0);
-        style.spacing.interact_size.y = 34.0;
+        style.spacing.item_spacing = egui::vec2(10.0, 7.0);
+        style.spacing.interact_size.y = 33.0;
         style.spacing.button_padding = egui::vec2(12.0, 6.0);
         style
             .text_styles
-            .insert(egui::TextStyle::Body, egui::FontId::proportional(14.0));
+            .insert(egui::TextStyle::Body, egui::FontId::proportional(14.5));
         style
             .text_styles
             .insert(egui::TextStyle::Button, egui::FontId::proportional(13.5));
@@ -129,7 +124,7 @@ fn caption(ui: &mut Ui, text: &str) {
     ui.label(
         RichText::new(text)
             .size(10.5)
-            .extra_letter_spacing(1.35)
+            .extra_letter_spacing(0.65)
             .color(muted_ink()),
     );
 }
@@ -299,3 +294,16 @@ impl Desktop {
 
 #[path = "infrastructure.rs"]
 mod infrastructure;
+
+/// A full-width navigation action with a left-aligned text label.
+pub(crate) fn navigation_action(ui: &mut Ui, label: &str, selected: bool) -> bool {
+    let (rect, response) = ui.allocate_exact_size(egui::vec2(ui.available_width(), 33.0), egui::Sense::click());
+    response.widget_info(|| egui::WidgetInfo::selected(egui::WidgetType::SelectableLabel, ui.is_enabled(), selected, label));
+    let color = if selected { coral() } else if response.hovered() { ivory() } else { muted_ink() };
+    if selected || response.hovered() {
+        ui.painter().rect_filled(rect, 6, if selected { ui.visuals().selection.bg_fill } else { dark_card() });
+    }
+    ui.painter().text(rect.left_center() + egui::vec2(13.0, 0.0), egui::Align2::LEFT_CENTER,
+        label, egui::FontId::proportional(13.5), color);
+    response.on_hover_cursor(egui::CursorIcon::PointingHand).clicked()
+}

@@ -29,18 +29,8 @@ pub(crate) fn app_icon() -> egui::IconData {
 }
 
 fn main() -> eframe::Result {
-    #[cfg(all(feature = "embedded-console", any(windows, target_os = "linux")))]
-    {
-        let mut args = std::env::args().skip(1);
-        if args.next().as_deref() == Some("--console-window") {
-            if let Some(url) = args.next() {
-                if console_window::run(&url).is_ok() {
-                    return Ok(());
-                }
-            }
-            std::process::exit(1);
-        }
-    }
+    #[cfg(all(feature = "console-fixture", any(windows, target_os = "linux")))]
+    let mut fixture = console_window::fixture_request();
     let standalone_demo = std::env::args().any(|arg| arg == "--demo-standalone");
     let demo = standalone_demo || std::env::args().any(|arg| arg == "--demo");
     let icon = app_icon();
@@ -53,11 +43,22 @@ fn main() -> eframe::Result {
                 .with_inner_size([1100.0, 730.0])
                 .with_min_inner_size([420.0, 480.0]),
             renderer: eframe::Renderer::Glow,
+            #[cfg(all(feature = "embedded-console", target_os = "linux"))]
+            event_loop_builder: Some(Box::new(|builder| {
+                use winit::platform::x11::EventLoopBuilderExtX11;
+                if std::env::var_os("DISPLAY").is_some() { builder.with_x11(); }
+            })),
             ..Default::default()
         },
         Box::new(move |cc| {
             view::theme(&cc.egui_ctx);
             let mut app = Desktop::default();
+            #[cfg(all(feature = "console-fixture", any(windows, target_os = "linux")))]
+            if let Some(request) = fixture.take() {
+                app.enter_demo(true);
+                app.consoles.open(request);
+                return Ok(Box::new(app));
+            }
             if demo {
                 app.enter_demo(standalone_demo);
                 if std::env::args().any(|a| a == "--cluster") && !standalone_demo { app.page = Page::Cluster; }
@@ -204,7 +205,7 @@ struct Desktop {
     next_tasks: Option<Instant>,
     task_cursor: usize,
     #[cfg(all(feature = "embedded-console", any(windows, target_os = "linux")))]
-    viewers: Vec<console_window::Viewer>,
+    consoles: console_window::Deck,
     management: management::Management,
     admin: admin::Administration,
     transfer: Option<pve::Transfer>,
@@ -256,8 +257,6 @@ impl Desktop {
     }
 
     fn poll(&mut self) {
-        #[cfg(all(feature = "embedded-console", any(windows, target_os = "linux")))]
-        self.viewers.retain_mut(console_window::Viewer::active);
         let Some(work) = &self.work else { return };
         let response = match work.receiver.try_recv() {
             Ok(response) => response,
@@ -304,10 +303,10 @@ impl Desktop {
                 self.otp.clear();
             }
             #[cfg(all(feature = "embedded-console", any(windows, target_os = "linux")))]
-            Response::Viewer(viewer) => self.viewers.push(viewer),
+            Response::Viewer(request) => self.consoles.open(request),
             Response::SessionExpired => {
                 #[cfg(all(feature = "embedded-console", any(windows, target_os = "linux")))]
-                self.viewers.clear();
+                self.consoles.clear();
                 self.inventory_invalidated = true;
                 self.live_paused = true;
                 self.operation_failed(kind, "Session expired. Disconnect and sign in again.");
@@ -610,7 +609,13 @@ impl Desktop {
         }
     }
 
+    fn leave_console(&mut self) {
+        #[cfg(all(feature = "embedded-console", any(windows, target_os = "linux")))]
+        self.consoles.leave();
+    }
+
     fn deactivate_workspace(&mut self) {
+        self.leave_console();
         self.confirmation = None;
         self.admin = admin::Administration::default();
         self.pbs = Default::default();
@@ -861,12 +866,16 @@ impl Desktop {
 }
 
 impl eframe::App for Desktop {
-    fn ui(&mut self, ui: &mut egui::Ui, _frame: &mut eframe::Frame) {
+    fn ui(&mut self, ui: &mut egui::Ui, frame: &mut eframe::Frame) {
+        #[cfg(all(feature = "embedded-console", any(windows, target_os = "linux")))]
+        console_window::pump();
         view::sync_theme(ui.ctx(),preferences::theme_mode());
         let timeout = preferences::timeout();
         if timeout > 0 && (self.session.is_some() || !self.parked.is_empty()) {
             let last = self.idle_since.get_or_insert_with(Instant::now);
             if ui.input(|i| !i.events.is_empty()) { *last = Instant::now(); }
+            #[cfg(all(feature = "embedded-console", any(windows, target_os = "linux")))]
+            if self.consoles.take_activity() { *last = Instant::now(); }
             if last.elapsed() >= Duration::from_secs(u64::from(timeout)*60) {
                 if let Some(t) = &self.transfer { t.cancel(); }
                 *self = Self::default();
@@ -889,8 +898,8 @@ impl eframe::App for Desktop {
             .show_inside(ui, |ui| {
                 #[cfg(all(feature = "embedded-console", any(windows, target_os = "linux")))]
                 if preferences::readonly() {
-                    self.viewers.clear();
-                    for server in &mut self.parked { server.viewers.clear(); }
+                    self.consoles.clear();
+                    for server in &mut self.parked { server.consoles.clear(); }
                 }
                 if let Some(transfer) = &self.transfer {
                     let (sent,total,speed) = transfer.status();
@@ -903,11 +912,9 @@ impl eframe::App for Desktop {
                         }
                     });
                 }
-                #[cfg(all(feature = "embedded-console", any(windows, target_os = "linux")))]
-                console_window::tabs(ui,&mut self.viewers);
                 if self.page != Page::Administration { self.admin.dismiss(); }
                 if self.inventory.is_some() {
-                    self.workspace(ui);
+                    self.workspace(ui, frame);
                 } else {
                     self.connection(ui);
                 }

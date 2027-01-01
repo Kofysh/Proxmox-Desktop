@@ -5,8 +5,8 @@ use std::collections::{VecDeque, HashMap};
 
 #[derive(Default)]
 pub(super) struct Management {
-    dashboard: bool,
-    tools: bool,
+    pub(crate) dashboard: bool,
+    pub(crate) tools: bool,
     name: String,
     storage: String,
     pub names: Option<(GuestKey, String, Vec<String>)>,
@@ -114,14 +114,17 @@ fn api_kind(key: &GuestKey) -> MachineKind {
 impl Desktop {
     pub fn management_actions(&mut self, ui: &mut egui::Ui) {
         if self.inventory.is_none() { return; }
-        if ui.add_sized([ui.available_width(), 32.0], egui::Button::new(crate::language::tr("All servers")).frame(false).selected(self.management.dashboard)).clicked() {
+        if crate::view::navigation_action(ui, crate::tr("All servers"), self.management.dashboard) {
+            self.leave_console();
             self.management.dashboard = !self.management.dashboard;
         }
         if self.session.is_some() {
-            if ui.add_sized([ui.available_width(), 32.0], egui::Button::new("Proxmox Backup Server").frame(false).selected(self.pbs_open)).clicked() {
+            if crate::view::navigation_action(ui, "Proxmox Backup Server", self.pbs_open) {
+                self.leave_console();
                 self.pbs_open = !self.pbs_open;
             }
-            if ui.add_sized([ui.available_width(), 32.0], egui::Button::new(crate::language::tr("Guest operations")).frame(false).selected(self.management.tools)).clicked() {
+            if crate::view::navigation_action(ui, crate::tr("Guest operations"), self.management.tools) {
+                self.leave_console();
                 self.management.tools = !self.management.tools;
             }
         }

@@ -196,7 +196,7 @@ pub enum Response {
     SnapshotNames(GuestKey, String, Vec<String>),
     ActivityRefreshed(Vec<TaskUpdate>),
     #[cfg(all(feature = "embedded-console", any(windows, target_os = "linux")))]
-    Viewer(crate::console_window::Viewer),
+    Viewer(crate::console_window::Request),
     Failed(&'static str),
 }
 
@@ -385,9 +385,16 @@ impl Session {
                 Err(Error::SessionExpired) => return Response::SessionExpired,
                 Err(_) => return Response::Failed("Could not retrieve the console session."),
             };
-            match crate::console_window::launch(&url, &ticket) {
-                Ok(viewer) => Response::Viewer(viewer),
-                Err(_) => Response::Failed("Could not start the embedded console. Check the system WebView runtime."),
+            let certificate = match crate::preferences::certificate_pin(&self.base) {
+                Some(pin) => match pve::approved_certificate(&self.base, &pin) {
+                    Ok(der) => Some(der),
+                    Err(_) => return Response::Failed("Console certificate changed or could not be verified. Reconnect and verify it."),
+                },
+                None => None,
+            };
+            match crate::console_window::Request::new(url, ticket, certificate) {
+                Some(request) => Response::Viewer(request),
+                None => Response::Failed("Invalid console session."),
             }
         }
         #[cfg(not(all(feature = "embedded-console", any(windows, target_os = "linux"))))]

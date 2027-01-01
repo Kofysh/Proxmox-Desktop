@@ -46,11 +46,8 @@ contents:
     dst: /usr/share/licenses/proxmox-desktop/LICENSE
     file_info: { mode: 0644, mtime: "${PD_MTIME}" }
 
-  - src: ${PD_STAGE}/dmsans-OFL.txt
-    dst: /usr/share/licenses/proxmox-desktop/dmsans-OFL.txt
-    file_info: { mode: 0644, mtime: "${PD_MTIME}" }
-  - src: ${PD_STAGE}/bricolagegrotesque-OFL.txt
-    dst: /usr/share/licenses/proxmox-desktop/bricolagegrotesque-OFL.txt
+  - src: ${PD_STAGE}/inter-OFL.txt
+    dst: /usr/share/licenses/proxmox-desktop/inter-OFL.txt
     file_info: { mode: 0644, mtime: "${PD_MTIME}" }
 
 # Native GUI and integrated WebKitGTK console runtime dependencies.

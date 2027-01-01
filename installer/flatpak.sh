@@ -39,7 +39,7 @@ runtime=org.gnome.Platform/$arch/$runtime
 sdk=org.gnome.Sdk/$arch/$runtime
 META
 flatpak build-finish --command=proxmox-desktop --share=network --share=ipc \
-    --talk-name=org.freedesktop.secrets --socket=wayland --socket=fallback-x11 --device=dri "$build"
+    --talk-name=org.freedesktop.secrets --socket=x11 --device=dri "$build"
 flatpak build-export --arch="$arch" "$stage/repo" "$build" stable
 flatpak build-bundle --arch="$arch" --runtime-repo=https://dl.flathub.org/repo/flathub.flatpakrepo \
     "$stage/repo" "$2/proxmox-desktop-$version-linux-$platform.flatpak" "$app" stable

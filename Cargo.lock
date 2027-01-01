@@ -3322,11 +3322,14 @@ checksum = "3d595e54a326bc53c1c197b32d295e14b169e3cfeaa8dc82b529f947fba6bcf5"
 
 [[package]]
 name = "proxmox-desktop"
-version = "0.1.4"
+version = "0.1.5"
 dependencies = [
+ "base64 0.22.1",
  "desktop-platform",
  "eframe",
  "find-msvc-tools",
+ "gio",
+ "gtk",
  "pve",
  "reqwest",
  "serde",
@@ -3334,6 +3337,10 @@ dependencies = [
  "sha2",
  "tao",
  "url",
+ "webkit2gtk",
+ "webview2-com",
+ "windows-core",
+ "winit",
  "wry",
 ]
 

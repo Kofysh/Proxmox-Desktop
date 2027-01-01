@@ -2,7 +2,7 @@
 
 pub mod admin;
 mod tls;
-pub use tls::inspect_certificate;
+pub use tls::{approved_certificate, inspect_certificate};
 mod transfers;
 pub use transfers::Transfer;
 mod operations;

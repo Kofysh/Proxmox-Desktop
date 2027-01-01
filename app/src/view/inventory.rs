@@ -220,11 +220,19 @@ impl Desktop {
             ui.add_space(10.0);
             muted(ui, crate::language::tr("No guests match the current filters."));
         }
+        let metrics = ui.available_width() >= 560.0;
+        if metrics {
+            let (header, _) = ui.allocate_exact_size(egui::vec2(ui.available_width(), 24.0), egui::Sense::hover());
+            let pen = ui.painter_at(header);
+            for (x, label) in [(header.left() + 52.0, crate::tr("Name")), (header.right() - 230.0, "CPU"), (header.right() - 145.0, "RAM"), (header.right() - 10.0, crate::tr("Status"))] {
+                pen.text(egui::pos2(x, header.center().y), if x > header.left() + 60.0 { egui::Align2::RIGHT_CENTER } else { egui::Align2::LEFT_CENTER }, label, egui::FontId::proportional(12.0), muted_ink());
+            }
+        }
         let mut selected = None;
-        for guest in guests {
+        for (index, guest) in guests.iter().enumerate() {
             let current = self.selected.as_ref() == Some(&guest.key);
             let (row, response) = ui
-                .allocate_exact_size(egui::vec2(ui.available_width(), 44.0), egui::Sense::click());
+                .allocate_exact_size(egui::vec2(ui.available_width(), 40.0), egui::Sense::click());
             response.widget_info(|| {
                 egui::WidgetInfo::selected(
                     egui::WidgetType::SelectableLabel,
@@ -252,10 +260,12 @@ impl Desktop {
                 highlight
             } else if response.hovered() {
                 dark_card()
+            } else if index % 2 == 0 {
+                dark_card()
             } else {
                 charcoal()
             };
-            painter.rect_filled(row, 7, fill);
+            painter.rect_filled(row, 5, fill);
             if current {
                 let bar = egui::Rect::from_center_size(
                     egui::pos2(row.left() + 2.0, row.center().y),
@@ -290,6 +300,12 @@ impl Desktop {
                 status_ink,
             );
             let status_x = row.right() - 11.0 - status.size().x;
+            if metrics {
+                for (offset, value) in [(230.0, guest.cpu_percent()), (145.0, guest.mem_percent())] {
+                    let text = if !guest.status.eq_ignore_ascii_case("running") { "—".to_owned() } else { format!("{value:.1}%") };
+                    painter.text(egui::pos2(row.right() - offset, row.center().y), egui::Align2::RIGHT_CENTER, text, egui::FontId::proportional(12.5), muted_ink());
+                }
+            }
             painter.circle_filled(egui::pos2(status_x - 8.0, row.center().y), 2.5, status_ink);
             painter.galley(
                 egui::pos2(status_x, row.center().y - status.size().y / 2.0),
@@ -299,14 +315,14 @@ impl Desktop {
             let text_x = row.left() + 51.0;
             let name_area = egui::Rect::from_min_max(
                 egui::pos2(text_x, row.top()),
-                egui::pos2((status_x - 17.0).max(text_x), row.bottom()),
+                egui::pos2((if metrics { row.right() - 280.0 } else { status_x - 17.0 }).max(text_x), row.bottom()),
             );
             let text = painter.with_clip_rect(name_area);
             let name_rect = text.text(
                 egui::pos2(text_x, row.center().y - 1.0),
                 egui::Align2::LEFT_BOTTOM,
                 guest.title(),
-                egui::FontId::proportional(15.0),
+                egui::FontId::proportional(14.0),
                 ivory(),
             );
             let host_rect = text.text(
@@ -455,7 +471,7 @@ fn metric_card(ui: &mut Ui, name: &str, total: usize, active: usize, unit: &str,
     card(ui, |ui| {
         ui.label(RichText::new(name).size(13.0).color(muted_ink()));
         ui.horizontal_wrapped(|ui| {
-            ui.label(display(total.to_string(), 35.0).color(ivory()));
+            ui.label(display(total.to_string(), 30.0).color(ivory()));
             ui.label(
                 RichText::new(format!("{active} {unit}"))
                     .size(12.0)

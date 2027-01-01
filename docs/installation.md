@@ -8,7 +8,7 @@
 
 ![Administration native de Proxmox Desktop](screenshots/administration.png)
 
-Ouvrez **Administration** dans la barre latérale ou sélectionnez une machine dans l’inventaire puis **Configuration**. Le client Rust interroge directement l’API du serveur actif avec le compte déjà connecté. Les consoles des invités et le terminal de l’hôte restent séparés.
+Ouvrez **Administration** dans la barre latérale ou sélectionnez une machine dans l’inventaire puis **Configuration**. Le client Rust interroge directement l’API du serveur actif avec le compte déjà connecté. Les consoles des invités et le terminal de l’hôte s’ouvrent dans des onglets intégrés à la fenêtre principale.
 
 - **VM et LXC** — sélectionnez un nœud et un invité pour consulter sa configuration. Pour créer un invité, utilisez l’assistant de disque et de réseau. Un champ facultatif vide est omis lors de l’envoi.
 - **Stockage, disques et sauvegardes** — consultez les volumes et archives. Pour restaurer vers une nouvelle machine, renseignez l’identifiant du volume de sauvegarde et un nouvel ID.
@@ -25,14 +25,14 @@ La démonstration affiche un inventaire fictif et les formulaires. Lancez-la ave
 
 Le client tente d’abord la connexion HTTPS avec les autorités de confiance du système. Si le serveur présente un certificat non approuvé, la connexion est interrompue et l’empreinte SHA-256 est affichée. Vérifiez-la depuis une source indépendante, par exemple l’interface de gestion des certificats du nœud ou sa console locale. Approuvez-la dans le client pour ce serveur uniquement. La connexion suivante vérifie l’empreinte exacte et la signature TLS du serveur. Aucun certificat n’est installé dans le système.
 
-Si le certificat est renouvelé ou remplacé, la connexion est bloquée jusqu’à la vérification de la nouvelle empreinte. Les préférences permettent de consulter et d’oublier les empreintes approuvées. Cette approbation manuelle remplace la vérification de chaîne, de nom et de dates pour ce certificat précis. Les certificats approuvés ne sont pas transmis aux navigateurs externes ni aux WebView des consoles.
+Si le certificat est renouvelé ou remplacé, la connexion est bloquée jusqu’à la vérification de la nouvelle empreinte. Les préférences permettent de consulter et d’oublier les empreintes approuvées. Cette approbation manuelle remplace la vérification de chaîne, de nom et de dates pour ce certificat précis. Le moteur de console réutilise le certificat exact approuvé pour ce serveur, dans son contexte privé, sans installation dans le système et sans exception globale.
 
 ## Installer sous Linux
 
 Pour un bureau Linux x86-64 ou ARM64 avec Flatpak, téléchargez le fichier `.flatpak` et lancez les commandes suivantes dans le dossier du téléchargement. Le premier lancement nécessite le runtime GNOME 50, que Flatpak peut télécharger depuis Flathub.
 
 ```sh
-flatpak install --user ./proxmox-desktop-0.1.4-linux-x64.flatpak
+flatpak install --user ./proxmox-desktop-0.1.5-linux-x64.flatpak
 flatpak run io.github.Kofysh.ProxmoxDesktop
 ```
 
@@ -40,7 +40,7 @@ Des paquets natifs sont également disponibles pour Debian et Ubuntu (`.deb`), F
 
 ## Lancer la version portable
 
-Pour ARM64, remplacez `x64` par `arm64` dans les noms de fichiers, y compris pour Flatpak. Les archives portables x64 sont `proxmox-desktop-0.1.4-windows-x64.zip` et `proxmox-desktop-0.1.4-linux-x64.tar.gz`.
+Pour ARM64, remplacez `x64` par `arm64` dans les noms de fichiers, y compris pour Flatpak. Les archives portables x64 sont `proxmox-desktop-0.1.5-windows-x64.zip` et `proxmox-desktop-0.1.5-linux-x64.tar.gz`.
 
 - **Windows x64 ou ARM64** — extrayez le ZIP puis ouvrez `proxmox-desktop.exe`.
 - **Linux x86-64 ou ARM64** — extrayez le fichier `.tar.gz`, ouvrez le dossier extrait et lancez `./proxmox-desktop` dans une session graphique X11 ou Wayland avec OpenGL.
@@ -81,7 +81,7 @@ trousseau. Le Flatpak inclut `secret-tool` et demande accès à `org.freedesktop
 L'inventaire réunit les VM QEMU et les conteneurs LXC. La vue Cluster dépend de
 l'appartenance signalée par Proxmox, même si le cluster ne comporte qu'un nœud.
 Le mode démo charge un inventaire fictif et ne contacte aucun serveur.
-Les paquets standard incluent les consoles noVNC (VM), xterm.js (LXC) et le shell des nœuds dans des fenêtres intégrées à Proxmox Desktop, sans navigateur externe. Windows nécessite WebView2 ; Linux nécessite GTK 3 et WebKitGTK 4.1. Une session par mot de passe utilise son ticket en mémoire ; une session par jeton API nécessite une connexion dans la fenêtre intégrée. Le moteur WebView vérifie le certificat indépendamment du client API : une autorité privée doit aussi être approuvée par le moteur WebView. Les fenêtres intégrées se ferment à la déconnexion. Le suivi d'activité concerne les commandes de démarrage,
+Les paquets standard incluent les consoles noVNC (VM), xterm.js (LXC) et le shell des nœuds dans des onglets de la fenêtre principale, sans navigateur externe ni seconde fenêtre. Windows nécessite WebView2 ; Linux nécessite GTK 3, WebKitGTK 4.1 et X11 ou XWayland. Le client choisit X11 lorsque disponible, y compris via XWayland. Sans XWayland sur Wayland natif, les vues d’administration restent disponibles mais pas les consoles. Une session par mot de passe utilise son ticket en mémoire ; une session par jeton API nécessite une connexion dans l’onglet. Le moteur de console réutilise le certificat exact préalablement approuvé dans le client, limité au serveur. Si le certificat a changé, reconnectez-vous pour vérifier sa nouvelle empreinte. Les onglets se ferment à la déconnexion. Le suivi d'activité concerne les commandes de démarrage,
 d'arrêt et de redémarrage lancées depuis l'application.
 
 L'inventaire s'actualise automatiquement toutes les 15 secondes et les tâches
@@ -160,7 +160,7 @@ soumission. Seules les lectures périodiques reprennent automatiquement.
 ## Distribution
 
 Un tag `vX.Y.Z` correspondant à la version de `app/Cargo.toml` ou le lancement manuel du workflow `Publish desktop release` déclenche la
-construction et la publication des paquets, des archives avec console intégrée,
+construction et la publication des paquets, des tests de console intégrée,
 du fichier SHA256SUMS et d’un PKGBUILD pour Arch et CachyOS. Le PKGBUILD généré peut être contrôlé puis
 utilisé avec `makepkg -si` dans un répertoire dédié. La soumission à l’AUR
 est distincte de la publication GitHub.
