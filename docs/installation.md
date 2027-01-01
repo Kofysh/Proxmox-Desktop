@@ -68,8 +68,7 @@ jeton API. Si le serveur exige une authentification TOTP, le client affiche
 une seconde étape séparée pour le code à six chiffres. Les sessions par mot
 de passe sont renouvelées automatiquement après 90 minutes d'activité, en
 utilisant leur ticket courant, sans conserver le mot de passe. Une session
-expirée doit être réauthentifiée. Pour une installation utilisant une autorité privée, la chaîne de
-certificats du serveur doit être approuvée par le client.
+expirée doit être réauthentifiée. Pour une installation utilisant une autorité privée, vérifiez l’empreinte du certificat conformément à la procédure ci-dessus.
 
 Les boutons **Load saved**, **Save to keyring** et **Forget** utilisent le
 Gestionnaire d'informations d'identification Windows ou le service Secret

@@ -175,11 +175,11 @@ fn state_color(status: &str) -> Color32 {
 fn state(ui: &mut Ui, status: &str) {
     let color = state_color(status);
     let fill = if color == emerald() {
-        Color32::from_rgb(44, 57, 42)
+        if light() { Color32::from_rgb(218, 244, 230) } else { Color32::from_rgb(36, 61, 48) }
     } else if color == amber() {
-        Color32::from_rgb(62, 49, 34)
+        if light() { Color32::from_rgb(255, 239, 209) } else { Color32::from_rgb(75, 58, 38) }
     } else {
-        Color32::from_rgb(49, 49, 44)
+        if light() { Color32::from_rgb(230, 235, 243) } else { Color32::from_rgb(41, 52, 70) }
     };
     egui::Frame::new()
         .fill(fill)

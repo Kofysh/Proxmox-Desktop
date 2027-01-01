@@ -408,6 +408,7 @@ impl Administration {
         let mut next = None;
         let active = &ACTIONS[self.selection];
         ui.group(|ui| {
+            ui.set_width(ui.available_width());
             ui.horizontal_wrapped(|ui| {
                 ui.label(tr("Category"));
                 egui::ComboBox::from_id_salt("admin_category").selected_text(local(active.category)).width(160.0).show_ui(ui, |ui| {
@@ -418,7 +419,7 @@ impl Administration {
                         if ui.selectable_label(active.category == a.category, local(a.category)).clicked() { next = Some(index); }
                     }
                 });
-                ui.menu_button(format!("{} ▾", tr("Choose an operation")), |ui| {
+                ui.menu_button(tr("Choose an operation"), |ui| {
                     egui::ScrollArea::vertical().id_salt("admin_operation_menu").max_height(380.0).show(ui, |ui| {
                         for writes in [false, true] {
                             ui.strong(tr(if writes { "Changes" } else { "Read operations" }));
