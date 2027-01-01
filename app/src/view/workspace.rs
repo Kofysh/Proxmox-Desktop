@@ -68,7 +68,7 @@ impl Desktop {
         });
         if wide {
             egui::Panel::left("navigation")
-                .exact_size(if self.page == Page::Administration { 246.0 } else { 218.0 })
+                .exact_size(250.0)
                 .frame(navigation_frame)
                 .show_inside(ui, |ui| self.navigation(ui, true));
         } else {
@@ -119,8 +119,12 @@ impl Desktop {
                         }
                     });
                 });
-                if self.session.is_some() {
+                if self.session.is_some() || crate::preferences::readonly() {
                     ui.horizontal_wrapped(|ui| {
+                        if crate::preferences::readonly() {
+                            ui.colored_label(amber(), crate::language::tr("Read only"));
+                        }
+                        if self.session.is_none() { return; }
                         let mut live = !self.live_paused;
                         if ui.checkbox(&mut live, crate::language::tr("Live updates")).changed() {
                             self.live_paused = !live;
@@ -145,7 +149,9 @@ impl Desktop {
                 if self.work.is_some() || self.notice.is_some() {
                     ui.horizontal_wrapped(|ui| self.feedback(ui));
                 }
-                ui.add_space(if wide { 9.0 } else { 2.0 });
+                ui.add_space(if wide { 5.0 } else { 2.0 });
+                ui.separator();
+                ui.add_space(if wide { 10.0 } else { 4.0 });
                 match self.page {
                     Page::Administration => self.administration(ui),
                     Page::Inventory => self.inventory_view(ui),
@@ -255,48 +261,84 @@ impl Desktop {
             }
         };
         if wide {
-            brand(ui);
-            ui.add_space(20.0);
-            caption(ui, crate::language::tr("Infrastructure"));
-            links(ui, self);
-            ui.add_space(6.0);
-            if ui.add_enabled_ui(self.work.is_none(), |ui| self.admin.quick_menu(ui)).inner { self.page = Page::Administration; }
-            if self.page == Page::Administration && let Some(snapshot) = &self.inventory {
-                ui.add_enabled_ui(self.work.is_none(), |ui| self.admin.tree(ui,snapshot));
-            }
-            ui.with_layout(egui::Layout::bottom_up(egui::Align::Min), |ui| {
-                disconnect(ui, self);
-                let session = if self.demo {
-                    crate::language::tr("Demo session")
-                } else {
-                    self.session
-                        .as_ref()
-                        .map_or(crate::language::tr("Connected"), |s| s.display_name())
-                };
-                ui.horizontal(|ui| {
-                    let (r, _) = ui.allocate_exact_size(egui::vec2(8., 8.), egui::Sense::hover());
-                    ui.painter().circle_filled(
-                        r.center(),
-                        3.,
-                        if self.demo { coral() } else { emerald() },
-                    );
-                    ui.add(egui::Label::new(RichText::new(session).size(13.)).truncate())
-                        .on_hover_text(session);
+            egui::Panel::bottom("navigation_footer")
+                .exact_size(106.0)
+                .frame(egui::Frame::NONE)
+                .show_inside(ui, |ui| {
+                    ui.separator();
+                    let session = if self.demo {
+                        crate::language::tr("Demo session")
+                    } else {
+                        self.session.as_ref().map_or(crate::language::tr("Connected"), |s| s.display_name())
+                    };
+                    ui.horizontal(|ui| {
+                        let (r, _) = ui.allocate_exact_size(egui::vec2(8., 8.), egui::Sense::hover());
+                        ui.painter().circle_filled(r.center(), 3., if self.demo { coral() } else { emerald() });
+                        ui.add(egui::Label::new(RichText::new(session).size(12.0)).truncate()).on_hover_text(session);
+                    });
+                    if ui.add_sized([ui.available_width(), 30.0], egui::Button::new(crate::language::tr("Settings"))).clicked() {
+                        self.settings_open = true;
+                    }
+                    disconnect(ui, self);
                 });
-                ui.separator();
+            if self.inventory.is_none() { return; }
+            brand(ui);
+            self.server_menu(ui);
+            if self.inventory.is_none() { return; }
+            ui.add_space(10.0);
+            egui::ScrollArea::vertical().id_salt("navigation_scroll").auto_shrink([false, false]).show(ui, |ui| {
+                self.search_button(ui);
+                ui.add_space(10.0);
+                caption(ui, crate::language::tr("Infrastructure"));
+                links(ui, self);
+                ui.add_space(8.0);
+                if ui.add_enabled_ui(self.work.is_none(), |ui| self.admin.quick_menu(ui)).inner { self.page = Page::Administration; }
+                ui.add_space(8.0);
+                caption(ui, crate::language::tr("Tools"));
+                self.management_actions(ui);
+                self.host_terminal_menu(ui);
+                if self.page == Page::Administration && let Some(snapshot) = &self.inventory {
+                    ui.add_space(8.0);
+                    caption(ui, crate::language::tr("Resources"));
+                    ui.add_enabled_ui(self.work.is_none(), |ui| self.admin.tree(ui,snapshot));
+                }
             });
         } else {
             ui.horizontal_wrapped(|ui| {
-                ui.spacing_mut().item_spacing.x = 3.;
+                ui.spacing_mut().item_spacing.x = 5.;
                 links(ui, self);
+                self.server_menu(ui);
+                if ui.button(crate::language::tr("Search")).clicked() { self.finder = true; }
                 if ui.add_enabled_ui(self.work.is_none(), |ui| self.admin.quick_menu(ui)).inner { self.page = Page::Administration; }
+                ui.menu_button(crate::language::tr("Tools"), |ui| {
+                    ui.set_min_width(210.0);
+                    self.management_actions(ui);
+                    self.host_terminal_menu(ui);
+                });
                 if self.page == Page::Administration && let Some(snapshot) = &self.inventory {
                     ui.menu_button(crate::language::tr("Resources"), |ui| {
                         ui.add_enabled_ui(self.work.is_none(), |ui| self.admin.tree(ui,snapshot));
                     });
                 }
+                if ui.button(crate::language::tr("Settings")).clicked() { self.settings_open = true; }
                 disconnect(ui, self);
             });
+        }
+    }
+
+    fn host_terminal_menu(&mut self, ui: &mut Ui) {
+        let (Some(session), Some(snapshot)) = (self.session.clone(), self.inventory.as_ref()) else { return; };
+        let mut terminal = None;
+        ui.menu_button(crate::language::tr("Host terminal"), |ui| {
+            for (name, status) in &snapshot.hosts {
+                if ui.add_enabled(!crate::preferences::readonly() && status == "online" && self.work.is_none(), egui::Button::new(name.as_str())).clicked() {
+                    terminal = Some(name.clone());
+                    ui.close();
+                }
+            }
+        });
+        if let Some(node) = terminal {
+            self.start_work(ui.ctx(), crate::WorkKind::Console, "Opening terminal…", move || session.terminal(&node));
         }
     }
 }

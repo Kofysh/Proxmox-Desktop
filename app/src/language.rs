@@ -1,6 +1,17 @@
 pub fn tr(text: &'static str) -> &'static str {
     if !crate::preferences::fr() { return text; }
     match text {
+        "Appearance" => "Apparence",
+        "Navigation" => "Navigation",
+        "Security" => "Sécurité",
+        "Updates and notifications" => "Mises à jour et notifications",
+        "Servers" => "Serveurs",
+        "Tools" => "Outils",
+        "Online hosts" => "Hôtes en ligne",
+        "guest" => "ressource",
+        "guests" => "ressources",
+        "Details" => "Détails",
+        "Actions" => "Actions",
         "Trusted certificates" => "Certificats approuvés",
         "No trusted server certificates" => "Aucun certificat approuvé",
         "Forget certificate" => "Oublier le certificat",

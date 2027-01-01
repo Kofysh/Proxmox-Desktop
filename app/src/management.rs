@@ -112,22 +112,30 @@ fn api_kind(key: &GuestKey) -> MachineKind {
 }
 
 impl Desktop {
+    pub fn management_actions(&mut self, ui: &mut egui::Ui) {
+        if self.inventory.is_none() { return; }
+        if ui.add_sized([ui.available_width(), 32.0], egui::Button::new(crate::language::tr("All servers")).selected(self.management.dashboard)).clicked() {
+            self.management.dashboard = !self.management.dashboard;
+        }
+        if self.session.is_some() {
+            if ui.add_sized([ui.available_width(), 32.0], egui::Button::new("Proxmox Backup Server").selected(self.pbs_open)).clicked() {
+                self.pbs_open = !self.pbs_open;
+            }
+            if ui.add_sized([ui.available_width(), 32.0], egui::Button::new(crate::language::tr("Guest operations")).selected(self.management.tools)).clicked() {
+                self.management.tools = !self.management.tools;
+            }
+        }
+        if self.page == Page::Inventory
+            && let Some(g) = self.inventory.as_ref().and_then(|s| s.guests.iter().find(|g| Some(&g.key) == self.selected.as_ref()))
+            && ui.add_enabled(self.work.is_none(), egui::Button::new(crate::language::tr("Configuration")).min_size(egui::vec2(ui.available_width(), 32.0))).clicked() {
+            self.admin.guest(&g.node,&g.key);
+            self.page = Page::Administration;
+        }
+    }
+
     pub fn management_ui(&mut self, ui: &mut egui::Ui) {
         if self.inventory.is_none() { return; }
         let context = ui.ctx().clone(); let ctx = &context;
-        ui.horizontal_wrapped(|ui| {
-            if self.page == Page::Inventory
-                && let Some(g) = self.inventory.as_ref().and_then(|s| s.guests.iter().find(|g| Some(&g.key) == self.selected.as_ref()))
-                && ui.add_enabled(self.work.is_none(), egui::Button::new(format!("Configuration · {} {}",g.key.kind.label(),g.key.id))).clicked() {
-                self.admin.guest(&g.node,&g.key);
-                self.page = Page::Administration;
-            }
-            ui.toggle_value(&mut self.management.dashboard, crate::language::tr("All servers"));
-            if self.session.is_some() {
-                ui.toggle_value(&mut self.pbs_open,"PBS");
-                ui.toggle_value(&mut self.management.tools, crate::language::tr("Snapshots · Backup · Migration"));
-            }
-        });
         let mut dashboard = self.management.dashboard;
         egui::Window::new(crate::language::tr("Server overview")).open(&mut dashboard).default_width(430.0).vscroll(true).show(ctx, |ui| {
             graph(ui,self);

@@ -128,27 +128,45 @@ fn membership_plot(ui: &mut Ui, hosts: &[(String, String)]) {
 
 fn host_guests(ui: &mut Ui, guests: &[&Guest], expanded: bool) -> Option<crate::GuestKey> {
     let mut selected = None;
-    let label = host_count_label(guests.len(), "guest", "guests");
+    let label = host_count_label(guests.len(), crate::language::tr("guest"), crate::language::tr("guests"));
     egui::CollapsingHeader::new(label)
         .id_salt("guests")
         .default_open(expanded)
         .show(ui, |ui| {
-            for (idx, guest) in guests.iter().enumerate() {
-                if idx > 0 {
-                    ui.separator();
-                }
-                ui.horizontal_wrapped(|ui| {
-                    ui.label(
-                        RichText::new(format!("{} {:>3}", guest.key.kind.label(), guest.key.id))
-                            .size(12.0)
-                            .monospace()
-                            .color(muted_ink()),
-                    );
-                    if ui.link(guest.title()).clicked() {
-                        selected = Some(guest.key.clone());
+            let wide = ui.available_width() >= 540.0;
+            if wide {
+                ui.columns(4, |cols| {
+                    for (col, title) in cols.iter_mut().zip(["ID", "Name", "Status", "Actions"]) {
+                        col.label(RichText::new(crate::language::tr(title)).color(muted_ink()).strong());
                     }
-                    ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| {
-                        state(ui, &guest.status)
+                });
+                ui.separator();
+            }
+            for (idx, guest) in guests.iter().enumerate() {
+                ui.push_id((guest.key.kind.label(), guest.key.id), |ui| {
+                    let frame = egui::Frame::NONE
+                        .fill(if idx % 2 == 0 { charcoal() } else { dark_card() })
+                        .corner_radius(5)
+                        .inner_margin(egui::Margin::symmetric(8, 3));
+                    frame.show(ui, |ui| {
+                        ui.set_width(ui.available_width());
+                        if wide {
+                            ui.columns(4, |cols| {
+                                cols[0].label(RichText::new(format!("{} {}", guest.key.kind.label(), guest.key.id)).monospace().size(12.0));
+                                cols[1].add(egui::Label::new(guest.title()).truncate()).on_hover_text(guest.title());
+                                state(&mut cols[2], &guest.status);
+                                if cols[3].button(crate::language::tr("Details")).clicked() {
+                                    selected = Some(guest.key.clone());
+                                }
+                            });
+                        } else {
+                            ui.horizontal_wrapped(|ui| {
+                                ui.label(RichText::new(format!("{} {}", guest.key.kind.label(), guest.key.id)).monospace());
+                                ui.label(guest.title());
+                                state(ui, &guest.status);
+                                if ui.button(crate::language::tr("Details")).clicked() { selected = Some(guest.key.clone()); }
+                            });
+                        }
                     });
                 });
             }
@@ -160,6 +178,7 @@ impl Desktop {
     pub(super) fn hosts(&mut self, ui: &mut Ui) {
         let snapshot = self.inventory.as_ref().expect("connected workspace");
         let mut selected = None;
+        let mut terminal = None;
         egui::ScrollArea::vertical()
             .id_salt("infrastructure_hosts")
             .auto_shrink([false, false])
@@ -184,6 +203,25 @@ impl Desktop {
                     muted(ui, format!("{online} of {} online", snapshot.hosts.len()));
                 });
                 ui.add_space(6.0);
+                let online = snapshot.hosts.iter().filter(|(_, s)| s.eq_ignore_ascii_case("online")).count();
+                let vms = snapshot.guests.iter().filter(|g| g.key.kind == Kind::Vm).count();
+                let metrics = [
+                    (crate::language::tr("Online hosts"), format!("{online} / {}", snapshot.hosts.len())),
+                    (crate::language::tr("Virtual machines"), vms.to_string()),
+                    (crate::language::tr("Containers"), (snapshot.guests.len() - vms).to_string()),
+                ];
+                if ui.available_width() >= 540.0 {
+                    ui.columns(3, |cols| {
+                        for (col, (label, value)) in cols.iter_mut().zip(metrics.iter()) {
+                            card(col, |ui| { muted(ui, *label); ui.label(display(value.as_str(), 26.0)); });
+                        }
+                    });
+                } else {
+                    ui.horizontal_wrapped(|ui| {
+                        for (label, value) in &metrics { ui.label(format!("{label}: {value}")); }
+                    });
+                }
+                ui.add_space(8.0);
                 if snapshot.hosts.is_empty() {
                     card(ui, |ui| muted(ui, crate::language::tr("No hosts are visible.")));
                 }
@@ -214,10 +252,17 @@ impl Desktop {
                                     );
                                 });
                             });
+                            if self.session.is_some() {
+                                ui.horizontal_wrapped(|ui| {
+                                    if ui.add_enabled(!crate::preferences::readonly() && self.work.is_none() && status == "online", egui::Button::new(crate::language::tr("Host terminal"))).clicked() {
+                                        terminal = Some(host.clone());
+                                    }
+                                });
+                            }
                             if !guests.is_empty() {
                                 ui.separator();
                                 if let Some(key) =
-                                    host_guests(ui, guests, standalone && guests.len() <= 8)
+                                    host_guests(ui, guests, standalone)
                                 {
                                     selected = Some(key);
                                 }
@@ -226,6 +271,9 @@ impl Desktop {
                     });
                 }
             });
+        if let Some(node) = terminal && let Some(session) = self.session.clone() {
+            self.start_work(ui.ctx(), crate::WorkKind::Console, "Opening terminal…", move || session.terminal(&node));
+        }
         if let Some(key) = selected {
             self.search.clear();
             self.kind = None;
