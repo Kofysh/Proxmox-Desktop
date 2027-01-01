@@ -17,12 +17,12 @@ pub fn sync_theme(ctx: &egui::Context, mode: u8) {
         ctx.request_repaint();
     }
 }
-fn charcoal() -> Color32 { if light() { Color32::from_rgb(244,245,241) } else { Color32::from_rgb(23, 24, 21) } }
-fn rail() -> Color32 { if light() { Color32::from_rgb(233,235,229) } else { Color32::from_rgb(17, 18, 16) } }
-fn dark_card() -> Color32 { if light() { Color32::from_rgb(255,255,255) } else { Color32::from_rgb(32, 33, 30) } }
-fn dark_border() -> Color32 { if light() { Color32::from_rgb(204,209,201) } else { Color32::from_rgb(57, 58, 53) } }
-fn ivory() -> Color32 { if light() { Color32::from_rgb(23,24,21) } else { Color32::from_rgb(242, 240, 232) } }
-fn muted_ink() -> Color32 { if light() { Color32::from_rgb(80,86,78) } else { Color32::from_rgb(171, 169, 157) } }
+fn charcoal() -> Color32 { if light() { Color32::from_rgb(245,247,250) } else { Color32::from_rgb(17, 24, 39) } }
+fn rail() -> Color32 { if light() { Color32::from_rgb(232,237,244) } else { Color32::from_rgb(12, 18, 29) } }
+fn dark_card() -> Color32 { if light() { Color32::from_rgb(255,255,255) } else { Color32::from_rgb(25, 35, 51) } }
+fn dark_border() -> Color32 { if light() { Color32::from_rgb(209,217,229) } else { Color32::from_rgb(50, 64, 85) } }
+fn ivory() -> Color32 { if light() { Color32::from_rgb(21,32,49) } else { Color32::from_rgb(236, 241, 249) } }
+fn muted_ink() -> Color32 { if light() { Color32::from_rgb(83, 98, 119) } else { Color32::from_rgb(164, 181, 203) } }
 fn coral() -> Color32 { if light() { Color32::from_rgb(194,71,21) } else { Color32::from_rgb(255, 133, 77) } }
 fn emerald() -> Color32 { if light() { Color32::from_rgb(34,121,82) } else { Color32::from_rgb(173, 201, 156) } }
 fn amber() -> Color32 { if light() { Color32::from_rgb(157,96,10) } else { Color32::from_rgb(235, 189, 117) } }
@@ -71,7 +71,7 @@ pub fn theme(ctx: &egui::Context) {
         (&mut visuals.widgets.inactive, dark_card(), dark_border()),
         (
             &mut visuals.widgets.hovered,
-            if light() { Color32::from_rgb(255,224,201) } else { Color32::from_rgb(50, 49, 42) },
+            if light() { Color32::from_rgb(255,224,201) } else { Color32::from_rgb(37, 49, 67) },
             muted_ink(),
         ),
         (
@@ -122,7 +122,7 @@ fn card(ui: &mut Ui, contents: impl FnOnce(&mut Ui)) {
 }
 
 fn title(ui: &mut Ui, text: &str) {
-    ui.label(display(text, 39.0).extra_letter_spacing(-1.3));
+    ui.label(display(text, 34.0).extra_letter_spacing(-0.9));
 }
 
 fn caption(ui: &mut Ui, text: &str) {
@@ -175,11 +175,11 @@ fn state_color(status: &str) -> Color32 {
 fn state(ui: &mut Ui, status: &str) {
     let color = state_color(status);
     let fill = if color == emerald() {
-        Color32::from_rgb(44, 57, 42)
+        if light() { Color32::from_rgb(218, 244, 230) } else { Color32::from_rgb(36, 61, 48) }
     } else if color == amber() {
-        Color32::from_rgb(62, 49, 34)
+        if light() { Color32::from_rgb(255, 239, 209) } else { Color32::from_rgb(75, 58, 38) }
     } else {
-        Color32::from_rgb(49, 49, 44)
+        if light() { Color32::from_rgb(230, 235, 243) } else { Color32::from_rgb(41, 52, 70) }
     };
     egui::Frame::new()
         .fill(fill)

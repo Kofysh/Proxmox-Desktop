@@ -174,6 +174,8 @@ struct Desktop {
     secret: String,
     token_auth: bool,
     second_factor: Option<SecondFactor>,
+    certificate_review: Option<Box<backend::CertificateReview>>,
+    certificate_verified: bool,
     otp: String,
     session: Option<Session>,
     demo: bool,
@@ -279,6 +281,11 @@ impl Desktop {
                 }
                 self.admin.complete(result);
                 if write { self.invalidate_inventory(now); }
+            }
+            Response::Certificate(review) => {
+                self.certificate_review = Some(review);
+                self.certificate_verified = false;
+                self.notice = None;
             }
             Response::Connected(session, snapshot) => {
                 self.session = Some(*session);
@@ -477,6 +484,8 @@ impl Desktop {
     }
 
     fn connect(&mut self, ctx: &egui::Context) {
+        self.certificate_review = None;
+        self.certificate_verified = false;
         let base = match backend::server_origin(&self.base) {
             Ok(base) => base,
             Err(message) => return self.notify(message, true),
@@ -562,6 +571,8 @@ impl Desktop {
     }
 
     fn enter_demo(&mut self, standalone: bool) {
+        self.certificate_review = None;
+        self.certificate_verified = false;
         self.secret.clear();
         self.cancel_otp();
         self.notice = None;
@@ -631,7 +642,7 @@ impl Desktop {
         let next = parked.remove(index);
         let mut previous = std::mem::replace(self, next);
         previous.deactivate_workspace();
-        if previous.session.is_some() || previous.second_factor.is_some() || previous.work.is_some() {
+        if previous.session.is_some() || previous.second_factor.is_some() || previous.certificate_review.is_some() || previous.work.is_some() {
             parked.insert(index, previous);
         }
         self.parked = parked;

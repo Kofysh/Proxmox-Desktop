@@ -233,7 +233,7 @@ impl Desktop {
                 continue;
             }
             let painter = ui.painter_at(row);
-            let highlight = Color32::from_rgb(52, 43, 35);
+            let highlight = if light() { Color32::from_rgb(255, 231, 211) } else { Color32::from_rgb(54, 43, 38) };
             let fill = if current {
                 highlight
             } else if response.hovered() {
@@ -263,7 +263,7 @@ impl Desktop {
                 egui::Rect::from_center_size(icon_pos, egui::vec2(30.0, 30.0)),
                 7,
                 if current {
-                    highlight.gamma_multiply(1.24)
+                    if light() { Color32::from_rgb(255, 218, 183) } else { highlight.gamma_multiply(1.24) }
                 } else {
                     dark_card()
                 },
@@ -379,7 +379,7 @@ impl Desktop {
                         ui.label(
                             RichText::new(tag)
                                 .size(12.0)
-                                .color(SAND),
+                                .color(kind_color(Kind::Container)),
                         );
                     }
                 });
@@ -435,7 +435,7 @@ const SAND: Color32 = Color32::from_rgb(215, 188, 146);
 fn kind_color(kind: Kind) -> Color32 {
     match kind {
         Kind::Vm => coral(),
-        Kind::Container => SAND,
+        Kind::Container => if light() { Color32::from_rgb(146, 104, 49) } else { SAND },
     }
 }
 

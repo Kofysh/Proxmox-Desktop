@@ -2,9 +2,9 @@ name: Desktop screenshots
 on:
   workflow_dispatch:
   push:
-    paths: ["tests/capture.sh"]
+    paths: ["app/**", "tests/capture.sh", ".github/workflows/desktop-previews.yml"]
   pull_request:
-    paths: ['.github/workflows/desktop-previews.yml', 'tests/capture.sh']
+    paths: ['app/**', '.github/workflows/desktop-previews.yml', 'tests/capture.sh']
 permissions:
   contents: read
 jobs:

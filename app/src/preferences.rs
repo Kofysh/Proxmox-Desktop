@@ -23,6 +23,7 @@ struct Settings {
     shortcuts: [u8;4],
     daily: bool,
     download: bool,
+    certificates: std::collections::BTreeMap<String, String>,
 }
 
 static READONLY: AtomicBool = AtomicBool::new(false);
@@ -57,6 +58,21 @@ fn save(config: &Settings) -> std::io::Result<()> {
     let temp = file.with_extension(format!("{}.tmp",std::process::id()));
     fs::write(&temp, serde_json::to_vec_pretty(config)?)?;
     fs::rename(temp,file)
+}
+
+pub(crate) fn certificate_pin(origin: &str) -> Option<String> {
+    settings().lock().unwrap().certificates.get(origin).cloned()
+}
+
+pub(crate) fn trust_certificate(origin: &str, previous: Option<&str>, fingerprint: &str) -> bool {
+    if backend::server_origin(origin).ok().as_deref() != Some(origin) { return false; }
+    let mut current = settings().lock().unwrap();
+    if current.certificates.get(origin).map(String::as_str) != previous { return false; }
+    let mut next = current.clone();
+    next.certificates.insert(origin.to_owned(), fingerprint.to_owned());
+    if save(&next).is_err() { return false; }
+    *current = next;
+    true
 }
 
 fn version(input: &str) -> Option<[u32;3]> {
@@ -191,6 +207,17 @@ impl Desktop {
                     }
                 });
                 changed |= ui.checkbox(&mut cfg.readonly, tr("Read only")).changed();
+                ui.menu_button(tr("Trusted certificates"), |ui| {
+                    let mut remove = None;
+                    if cfg.certificates.is_empty() { ui.label(tr("No trusted server certificates")); }
+                    for (origin, fingerprint) in &cfg.certificates {
+                        ui.label(origin);
+                        ui.small(fingerprint);
+                        if ui.button(tr("Forget certificate")).clicked() { remove = Some(origin.clone()); }
+                        ui.separator();
+                    }
+                    if let Some(origin) = remove { cfg.certificates.remove(&origin); changed = true; }
+                });
                 ui.label(tr("Sign out after inactivity (minutes, 0 disables)"));
                 changed |= ui.add(egui::DragValue::new(&mut cfg.lock_minutes).range(0..=1440)).changed();
                 changed |= ui.checkbox(&mut cfg.french, "Français").changed();

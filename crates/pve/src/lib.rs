@@ -1,6 +1,8 @@
 //! Blocking client for the Proxmox VE JSON API.
 
 pub mod admin;
+mod tls;
+pub use tls::inspect_certificate;
 mod transfers;
 pub use transfers::Transfer;
 mod operations;
@@ -90,6 +92,7 @@ pub enum Error {
     Transport(reqwest::Error),
     Http(StatusCode),
     InvalidResponse,
+    InvalidCertificate,
 }
 
 impl fmt::Display for Error {
@@ -105,6 +108,7 @@ impl fmt::Display for Error {
             Self::Transport(error) => write!(formatter, "Proxmox request failed: {error}"),
             Self::Http(status) => write!(formatter, "Proxmox returned HTTP {status}"),
             Self::InvalidResponse => formatter.write_str("Invalid Proxmox API response"),
+            Self::InvalidCertificate => formatter.write_str("Invalid certificate fingerprint"),
         }
     }
 }
@@ -201,6 +205,10 @@ impl Client {
     /// Signs in with a realm-qualified name such as `user@pam`.
     /// The base URL includes HTTPS and the port if it differs from 443.
     pub fn login(base: &str, username: &str, password: &str) -> Result<LoginOutcome, Error> {
+        Self::login_with_pin(base, username, password, None)
+    }
+
+    pub fn login_with_pin(base: &str, username: &str, password: &str, pin: Option<&str>) -> Result<LoginOutcome, Error> {
         let (user, realm) = username
             .trim()
             .split_once('@')
@@ -209,7 +217,7 @@ impl Client {
             return Err(Error::InvalidCredentials);
         }
 
-        let (http, base) = transport(base)?;
+        let (http, base) = transport_with_pin(base, pin)?;
         let ticket: Ticket = read(
             http.post(endpoint(&base, &["access", "ticket"]))
                 .header(ACCEPT, "application/json")
@@ -278,6 +286,10 @@ impl Client {
 
     /// Authenticates with a token ID of the form `user@realm!tokenid`.
     pub fn token(base: &str, token_id: &str, secret: &str) -> Result<Self, Error> {
+        Self::token_with_pin(base, token_id, secret, None)
+    }
+
+    pub fn token_with_pin(base: &str, token_id: &str, secret: &str, pin: Option<&str>) -> Result<Self, Error> {
         let (user, suffix) = token_id.split_once('@').ok_or(Error::InvalidCredentials)?;
         let (realm, token) = suffix.split_once('!').ok_or(Error::InvalidCredentials)?;
         if [user, realm, token, secret].iter().any(|part| {
@@ -289,7 +301,7 @@ impl Client {
             return Err(Error::InvalidCredentials);
         }
 
-        let (http, base) = transport(base)?;
+        let (http, base) = transport_with_pin(base, pin)?;
         let client = Self {
             http,
             base,
@@ -398,14 +410,23 @@ fn validate_node(node: &str) -> Result<(), Error> {
     Ok(())
 }
 
+#[cfg(test)]
 fn transport(base: &str) -> Result<(HttpClient, Url), Error> {
+    transport_with_pin(base, None)
+}
+
+fn http_builder() -> reqwest::blocking::ClientBuilder {
+    HttpClient::builder().https_only(true).redirect(Policy::none())
+        .retry(reqwest::retry::never()).timeout(Duration::from_secs(20))
+}
+
+fn transport_with_pin(base: &str, pin: Option<&str>) -> Result<(HttpClient, Url), Error> {
     let base = api_base(base)?;
-    let http = HttpClient::builder()
-        .https_only(true)
-        .redirect(Policy::none())
-        .retry(reqwest::retry::never())
-        .timeout(Duration::from_secs(20))
-        .build()
+    let mut builder = http_builder();
+    if let Some(pin) = pin {
+        builder = builder.use_preconfigured_tls(tls::pinned(pin)?);
+    }
+    let http = builder.build()
         .map_err(|error| Error::Transport(error.without_url()))?;
     Ok((http, base))
 }

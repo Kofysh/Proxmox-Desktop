@@ -1,4 +1,4 @@
-# Proxmox Desktop 0.1.0
+# Proxmox Desktop 0.1.x
 
 [Installateurs](https://github.com/Kofysh/Proxmox-Desktop/releases) · [Guide Linux et Windows](https://github.com/Kofysh/Proxmox-Desktop/blob/main/docs/installation.md) · [Liste des opérations](https://github.com/Kofysh/Proxmox-Desktop/blob/main/crates/pve/src/admin.txt)
 
@@ -11,7 +11,7 @@ Les archives x64 portant la mention « embedded » intègrent les consoles via W
 ## Première connexion
 
 1. Pour explorer sans serveur, choisissez le mode démo. Les données sont fictives et les modifications sont bloquées.
-2. Sur un serveur de test, entrez l’origine HTTPS, par exemple `https://pve.example:8006`, sans chemin. Faites approuver le certificat par le système avant de vous connecter.
+2. Sur un serveur de test, entrez l’origine HTTPS, par exemple `https://pve.example:8006`, sans chemin. Si le certificat n’est pas approuvé, comparez son empreinte SHA-256 à celle du nœud par un canal indépendant, puis approuvez-la dans l’application. Toute modification du certificat nécessite une nouvelle vérification.
 3. Utilisez un compte avec son domaine ou un jeton API. Donnez uniquement les droits nécessaires. Le trousseau du système peut mémoriser les identifiants à votre demande.
 4. Activez le mode lecture seule pour commencer. Il complète les autorisations du serveur. Sélectionnez le français dans Settings si nécessaire.
 

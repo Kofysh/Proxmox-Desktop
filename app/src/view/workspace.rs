@@ -62,13 +62,13 @@ impl Desktop {
     pub fn workspace(&mut self, ui: &mut Ui) {
         let wide = ui.available_width() >= 780.0;
         let navigation_frame = egui::Frame::new().fill(rail()).inner_margin(if wide {
-            egui::Margin::symmetric(15, 25)
+            egui::Margin::symmetric(14, 18)
         } else {
             egui::Margin::symmetric(12, 5)
         });
         if wide {
             egui::Panel::left("navigation")
-                .exact_size(if self.page == Page::Administration { 226.0 } else { 181.0 })
+                .exact_size(if self.page == Page::Administration { 246.0 } else { 218.0 })
                 .frame(navigation_frame)
                 .show_inside(ui, |ui| self.navigation(ui, true));
         } else {
@@ -87,7 +87,7 @@ impl Desktop {
         .to_owned();
         egui::CentralPanel::default()
             .frame(egui::Frame::new().fill(charcoal()).inner_margin(if wide {
-                egui::Margin::symmetric(25, 20)
+                egui::Margin::symmetric(24, 16)
             } else {
                 egui::Margin::symmetric(12, 8)
             }))
@@ -172,6 +172,7 @@ impl Desktop {
                 if page == Page::Cluster && !clustered {
                     continue;
                 }
+                if wide && page == Page::Activity { ui.add_space(8.0); caption(ui, crate::language::tr("Monitoring")); }
                 let active = app.page == page;
                 if !wide {
                     if ui.selectable_label(active, label).clicked() {
@@ -180,7 +181,7 @@ impl Desktop {
                     continue;
                 }
                 let (rect, response) = ui.allocate_exact_size(
-                    egui::vec2(ui.available_width(), 39.0),
+                    egui::vec2(ui.available_width(), 35.0),
                     egui::Sense::click(),
                 );
                 response.widget_info(|| {
@@ -255,9 +256,11 @@ impl Desktop {
         };
         if wide {
             brand(ui);
-            ui.add_space(31.0);
-            caption(ui, crate::language::tr("WORKSPACE"));
+            ui.add_space(20.0);
+            caption(ui, crate::language::tr("Infrastructure"));
             links(ui, self);
+            ui.add_space(6.0);
+            if ui.add_enabled_ui(self.work.is_none(), |ui| self.admin.quick_menu(ui)).inner { self.page = Page::Administration; }
             if self.page == Page::Administration && let Some(snapshot) = &self.inventory {
                 ui.add_enabled_ui(self.work.is_none(), |ui| self.admin.tree(ui,snapshot));
             }
@@ -286,9 +289,12 @@ impl Desktop {
             ui.horizontal_wrapped(|ui| {
                 ui.spacing_mut().item_spacing.x = 3.;
                 links(ui, self);
-            if self.page == Page::Administration && let Some(snapshot) = &self.inventory {
-                ui.add_enabled_ui(self.work.is_none(), |ui| self.admin.tree(ui,snapshot));
-            }
+                if ui.add_enabled_ui(self.work.is_none(), |ui| self.admin.quick_menu(ui)).inner { self.page = Page::Administration; }
+                if self.page == Page::Administration && let Some(snapshot) = &self.inventory {
+                    ui.menu_button(crate::language::tr("Resources"), |ui| {
+                        ui.add_enabled_ui(self.work.is_none(), |ui| self.admin.tree(ui,snapshot));
+                    });
+                }
                 disconnect(ui, self);
             });
         }
