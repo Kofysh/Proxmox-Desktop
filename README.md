@@ -28,6 +28,8 @@ Choose a demo on the sign-in screen to explore a standalone host or a cluster wi
 
 </details>
 
+[![Application settings window](docs/screenshots/settings.png)](docs/screenshots/settings.png)
+
 Screenshots use simulated data.
 
 ## Native administration
