@@ -13,9 +13,11 @@ Les archives x64 portant la mention « embedded » intègrent les consoles via W
 1. Pour explorer sans serveur, choisissez le mode démo. Les données sont fictives et les modifications sont bloquées.
 2. Sur un serveur de test, entrez l’origine HTTPS, par exemple `https://pve.example:8006`, sans chemin. Si le certificat n’est pas approuvé, comparez son empreinte SHA-256 à celle du nœud par un canal indépendant, puis approuvez-la dans l’application. Toute modification du certificat nécessite une nouvelle vérification.
 3. Utilisez un compte avec son domaine ou un jeton API. Donnez uniquement les droits nécessaires. Le trousseau du système peut mémoriser les identifiants à votre demande.
-4. Activez le mode lecture seule pour commencer. Il complète les autorisations du serveur. Sélectionnez le français dans Settings si nécessaire.
+4. Activez le mode lecture seule pour commencer. Il complète les autorisations du serveur. Sélectionnez le français dans les paramètres, accessibles en bas de la navigation ou du formulaire de connexion.
 
 ## Naviguer et surveiller
+
+Le changement de serveur, la recherche et les outils sont regroupés dans la navigation. Les boutons de création de VM et de conteneur ouvrent les assistants natifs ; les boutons Configuration, Console et Opérations de la fiche d'une machine ouvrent ses actions. La vue Hôtes affiche les compteurs d'infrastructure et une liste à colonnes avec un bouton Détails par ressource.
 
 Dans Administration, développez les nœuds du datacenter. Cliquez sur un invité pour sa configuration, sur un nœud pour son résumé et sur Stockage pour son utilisation. La détection des ressources dépend des droits du compte. Sur une fenêtre étroite, utilisez les sélecteurs du formulaire.
 

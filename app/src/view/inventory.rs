@@ -77,6 +77,8 @@ impl Desktop {
         };
         let mut console = None;
         let mut confirmation = None;
+        let mut configuration = None;
+        let mut guest_tools = None;
         let next_selection = if split {
             let mut selection = None;
             let detail_width = (ui.available_width() * 0.36).clamp(228.0, 365.0);
@@ -101,6 +103,8 @@ impl Desktop {
                                 selection.as_ref(),
                                 &mut console,
                                 &mut confirmation,
+                                &mut configuration,
+                                &mut guest_tools,
                             );
                         });
                 });
@@ -119,6 +123,8 @@ impl Desktop {
                     selection.as_ref(),
                     &mut console,
                     &mut confirmation,
+                    &mut configuration,
+                    &mut guest_tools,
                 );
                 if ui.button(crate::language::tr("Back to guests")).clicked() {
                     ui.scroll_to_rect(
@@ -139,6 +145,14 @@ impl Desktop {
         }
         if let Some((node, key)) = console {
             self.console(ui.ctx(), node, key);
+        }
+        if let Some((node, key)) = configuration {
+            self.admin.guest(&node, &key);
+            self.page = Page::Administration;
+        }
+        if let Some(key) = guest_tools {
+            self.selected = Some(key);
+            self.open_guest_operations();
         }
         if confirmation.is_some() {
             self.confirmation = confirmation;
@@ -322,6 +336,8 @@ impl Desktop {
         selection: Option<&crate::GuestKey>,
         console: &mut Option<(String, crate::GuestKey)>,
         confirmation: &mut Option<Confirmation>,
+        configuration: &mut Option<(String, crate::GuestKey)>,
+        guest_tools: &mut Option<crate::GuestKey>,
     ) {
         let selected = selection.or(self.selected.as_ref());
         let Some(guest) = guests.iter().find(|guest| Some(&guest.key) == selected) else {
@@ -404,6 +420,13 @@ impl Desktop {
                 {
                     *console = Some((guest.node.clone(), guest.key.clone()));
                 }
+                if ui.add_enabled(self.work.is_none(), egui::Button::new(crate::language::tr("Configuration"))).clicked() {
+                    *configuration = Some((guest.node.clone(), guest.key.clone()));
+                }
+                if ui.add_enabled(self.session.is_some(), egui::Button::new(crate::language::tr("Guest operations"))).clicked() {
+                    *guest_tools = Some(guest.key.clone());
+                }
+                ui.separator();
                 for power in [Power::Start, Power::Shutdown, Power::Reboot] {
                     if ui
                         .add_enabled(

@@ -13,7 +13,7 @@
 
 ## Explore the workspace
 
-Choose a demo on the sign-in screen to explore a standalone host or a cluster without connecting to a server. Select a guest to open its console or review power controls. Switch to the cluster view to check membership and quorum.
+Choose a demo on the sign-in screen to explore a standalone host or a cluster without connecting to a server. Select a guest to open its console or review power controls. Switch to the cluster view to check membership and quorum. The sidebar groups server switching, search, monitoring and management tools. Open Settings from the bottom of the navigation or sign-in page. Create VM and container wizards from the workspace actions; the guest details offer configuration, console and power controls.
 
 | Sign in | Cluster topology |
 | --- | --- |
@@ -40,9 +40,9 @@ Select **Administration** in the Rust client to manage the active server through
 
 Private and self-signed Proxmox certificates can be approved in the desktop client using their SHA-256 fingerprint. The application rejects a changed certificate until you independently verify and approve it.
 
-[Guide 0.1.1 en français](docs/Proxmox-Desktop-01.md) · [Wiki](https://github.com/Kofysh/Proxmox-Desktop/wiki) · [Available operations](crates/pve/src/admin.txt) · [Development builds](https://github.com/Kofysh/Proxmox-Desktop/actions/workflows/packages.yml)
+[Guide 0.1.2 en français](docs/Proxmox-Desktop-01.md) · [Wiki](https://github.com/Kofysh/Proxmox-Desktop/wiki) · [Available operations](crates/pve/src/admin.txt) · [Development builds](https://github.com/Kofysh/Proxmox-Desktop/actions/workflows/packages.yml)
 
-## Windows and Linux 0.1.1
+## Windows and Linux 0.1.2
 
 **[Windows and Linux downloads](https://github.com/Kofysh/Proxmox-Desktop/releases)** · [Installation guide](docs/installation.md)
 

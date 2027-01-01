@@ -125,12 +125,10 @@ impl Desktop {
                 self.management.tools = !self.management.tools;
             }
         }
-        if self.page == Page::Inventory
-            && let Some(g) = self.inventory.as_ref().and_then(|s| s.guests.iter().find(|g| Some(&g.key) == self.selected.as_ref()))
-            && ui.add_enabled(self.work.is_none(), egui::Button::new(crate::language::tr("Configuration")).min_size(egui::vec2(ui.available_width(), 32.0))).clicked() {
-            self.admin.guest(&g.node,&g.key);
-            self.page = Page::Administration;
-        }
+    }
+
+    pub fn open_guest_operations(&mut self) {
+        if self.session.is_some() { self.management.tools = true; }
     }
 
     pub fn management_ui(&mut self, ui: &mut egui::Ui) {

@@ -64,6 +64,7 @@ fn main() -> eframe::Result {
                     app.admin.demo_wizard();
                 }
                 if std::env::args().any(|a| a == "--hosts") { app.page = Page::Hosts; }
+                if std::env::args().any(|a| a == "--settings") { app.settings_open = true; }
             } else {
                 app.startup(&cc.egui_ctx);
             }

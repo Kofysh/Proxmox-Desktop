@@ -119,6 +119,17 @@ impl Desktop {
                         }
                     });
                 });
+                if matches!(self.page, Page::Inventory | Page::Hosts | Page::Administration) {
+                    ui.horizontal_wrapped(|ui| {
+                        for (kind, label) in [(Kind::Vm, "Create VM"), (Kind::Container, "Create container")] {
+                            let button = if kind == Kind::Vm { primary(crate::language::tr(label)) } else { egui::Button::new(crate::language::tr(label)) };
+                            if ui.add_enabled(self.work.is_none(), button).clicked() {
+                                self.admin.create_guest(kind);
+                                self.page = Page::Administration;
+                            }
+                        }
+                    });
+                }
                 if self.session.is_some() || crate::preferences::readonly() {
                     ui.horizontal_wrapped(|ui| {
                         if crate::preferences::readonly() {
@@ -253,7 +264,7 @@ impl Desktop {
                 .add_enabled(
                     app.work.as_ref().is_none_or(|work| work.kind.automatic()),
                     egui::Button::new(if app.demo { crate::language::tr("Exit demo") } else { crate::language::tr("Disconnect") })
-                        .frame(false),
+                        .min_size(egui::vec2(if wide { ui.available_width() } else { 0.0 }, 30.0)),
                 )
                 .clicked()
             {
@@ -262,9 +273,10 @@ impl Desktop {
         };
         if wide {
             egui::Panel::bottom("navigation_footer")
-                .exact_size(106.0)
+                .exact_size(132.0)
                 .frame(egui::Frame::NONE)
                 .show_inside(ui, |ui| {
+                    ui.spacing_mut().item_spacing.y = 5.0;
                     ui.separator();
                     let session = if self.demo {
                         crate::language::tr("Demo session")
