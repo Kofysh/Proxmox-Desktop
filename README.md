@@ -1,5 +1,5 @@
 <p align="center">
-  <img src="docs/assets/logo.png" width="88" alt="">
+  <img src="docs/assets/logo.svg" width="88" alt="">
 </p>
 <h1 align="center">Proxmox Desktop</h1>
 <p align="center">
