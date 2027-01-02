@@ -32,7 +32,7 @@ Si le certificat est renouvelé ou remplacé, la connexion est bloquée jusqu’
 Pour un bureau Linux x86-64 ou ARM64 avec Flatpak, téléchargez le fichier `.flatpak` et lancez les commandes suivantes dans le dossier du téléchargement. Le premier lancement nécessite le runtime GNOME 50, que Flatpak peut télécharger depuis Flathub.
 
 ```sh
-flatpak install --user ./proxmox-desktop-0.1.6-linux-x64.flatpak
+flatpak install --user ./proxmox-desktop-0.1.7-linux-x64.flatpak
 flatpak run io.github.Kofysh.ProxmoxDesktop
 ```
 
@@ -40,7 +40,7 @@ Des paquets natifs sont également disponibles pour Debian et Ubuntu (`.deb`), F
 
 ## Lancer la version portable
 
-Pour ARM64, remplacez `x64` par `arm64` dans les noms de fichiers, y compris pour Flatpak. Les archives portables x64 sont `proxmox-desktop-0.1.6-windows-x64.zip` et `proxmox-desktop-0.1.6-linux-x64.tar.gz`.
+Pour ARM64, remplacez `x64` par `arm64` dans les noms de fichiers, y compris pour Flatpak. Les archives portables x64 sont `proxmox-desktop-0.1.7-windows-x64.zip` et `proxmox-desktop-0.1.7-linux-x64.tar.gz`.
 
 - **Windows x64 ou ARM64** — extrayez le ZIP puis ouvrez `proxmox-desktop.exe`.
 - **Linux x86-64 ou ARM64** — extrayez le fichier `.tar.gz`, ouvrez le dossier extrait et lancez `./proxmox-desktop` dans une session graphique X11 ou Wayland avec OpenGL.
@@ -81,7 +81,7 @@ trousseau. Le Flatpak inclut `secret-tool` et demande accès à `org.freedesktop
 L'inventaire réunit les VM QEMU et les conteneurs LXC. La vue Cluster dépend de
 l'appartenance signalée par Proxmox, même si le cluster ne comporte qu'un nœud.
 Le mode démo charge un inventaire fictif et ne contacte aucun serveur.
-Les paquets standard incluent les consoles noVNC (VM), xterm.js (LXC) et le shell des nœuds dans des onglets de la fenêtre principale, sans navigateur externe ni seconde fenêtre. Windows nécessite WebView2 ; Linux nécessite GTK 3, WebKitGTK 4.1 et X11 ou XWayland. Le client choisit X11 lorsque disponible, y compris via XWayland. Sans XWayland sur Wayland natif, les vues d’administration restent disponibles mais pas les consoles. Une session par mot de passe utilise son ticket en mémoire ; une session par jeton API nécessite une connexion dans l’onglet. Le moteur de console réutilise le certificat exact préalablement approuvé dans le client, limité au serveur. Si le certificat a changé, reconnectez-vous pour vérifier sa nouvelle empreinte. Les onglets se ferment à la déconnexion. Le suivi d'activité concerne les commandes de démarrage,
+Les paquets standard incluent les consoles noVNC (VM), xterm.js (LXC) et le shell des nœuds dans des onglets de la fenêtre principale, sans navigateur externe ni seconde fenêtre. Windows nécessite WebView2 ; Linux nécessite GTK 3, WebKitGTK 4.1 et X11 ou XWayland. Le client choisit X11 lorsque disponible, y compris via XWayland. Sans XWayland sur Wayland natif, les vues d’administration restent disponibles mais pas les consoles. Une session par mot de passe utilise son ticket en mémoire ; une session par jeton API nécessite une connexion dans l’onglet. Le moteur de console réutilise le certificat exact préalablement approuvé dans le client, limité au serveur. Si l’affichage est noir, consultez l’état de connexion et utilisez Recharger la console. Sous Linux, le moteur utilise une configuration de rendu compatible sans accélération matérielle. Si le certificat a changé, reconnectez-vous pour vérifier sa nouvelle empreinte. Les onglets se ferment à la déconnexion. Le suivi d'activité concerne les commandes de démarrage,
 d'arrêt et de redémarrage lancées depuis l'application.
 
 L'inventaire s'actualise automatiquement toutes les 15 secondes et les tâches

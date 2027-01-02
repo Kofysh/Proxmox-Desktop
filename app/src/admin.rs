@@ -399,30 +399,12 @@ impl Administration {
     }
 
     pub(crate) fn quick_list(&mut self, ui: &mut egui::Ui) -> bool {
-        let mut next = None;
-        egui::CollapsingHeader::new(tr("Quick access")).id_salt("quick_access_inline")
-            .default_open(false).show(ui, |ui| {
-                for (section, categories) in [
-                    ("Infrastructure", &["Datacenter", "Cluster", "Nœuds", "VM", "LXC"][..]),
-                    ("Management", &["Stockage", "Disques", "Réseau", "SDN", "Sauvegardes", "Accès", "Pare-feu"][..]),
-                    ("Monitoring", &["HA", "Réplication", "Ceph", "Mises à jour", "Tâches", "Matériel", "Notifications"][..]),
-                ] {
-                    ui.weak(tr(section));
-                    for category in categories {
-                        if let Some(index) = ACTIONS.iter().position(|a| a.category == *category) {
-                            if crate::view::navigation_action(ui, local(category), ACTIONS[self.selection].category == *category) {
-                                next = Some(index);
-                            }
-                        }
-                    }
-                }
-            });
-        if let Some(index) = next { self.choose(index); true } else { false }
+        self.quick_menu(ui)
     }
 
     pub(crate) fn quick_menu(&mut self, ui: &mut egui::Ui) -> bool {
         let mut next = None;
-        ui.menu_button(tr("Quick access"), |ui| {
+        crate::view::dropdown(ui,"quick_access",tr("Quick access"),270.0,|ui| {
             egui::ScrollArea::vertical().id_salt("quick_access_popup").max_height(380.0).show(ui, |ui| {
             for (section, categories) in [
                 ("Infrastructure", &["Datacenter", "Cluster", "Nœuds", "VM", "LXC"][..]),
@@ -432,7 +414,7 @@ impl Administration {
                 ui.strong(tr(section));
                 for category in categories {
                     if let Some(index) = ACTIONS.iter().position(|a| a.category == *category) {
-                        if ui.button(local(category)).clicked() { next = Some(index); ui.close(); }
+                        if crate::view::menu_choice(ui,ACTIONS[self.selection].category == *category,local(category)) { next = Some(index); ui.close(); }
                     }
                 }
                 ui.separator();
@@ -454,16 +436,16 @@ impl Administration {
                     for (index, a) in ACTIONS.iter().enumerate() {
                         if last == a.category { continue; }
                         last = a.category;
-                        if ui.selectable_label(active.category == a.category, local(a.category)).clicked() { next = Some(index); }
+                        if crate::view::menu_choice(ui, active.category == a.category, local(a.category)) { next = Some(index); ui.close(); }
                     }
                 });
-                ui.menu_button(local(active.label), |ui| {
+                crate::view::dropdown(ui,"admin_operation",local(active.label),280.0,|ui| {
                     egui::ScrollArea::vertical().id_salt("admin_operation_menu").max_height(380.0).show(ui, |ui| {
                         for writes in [false, true] {
                             ui.strong(tr(if writes { "Changes" } else { "Read operations" }));
                             for (index, a) in ACTIONS.iter().enumerate() {
                                 if a.category == active.category && a.writes() == writes {
-                                    if ui.selectable_label(index == self.selection, local(a.label)).clicked() {
+                                    if crate::view::menu_choice(ui,index == self.selection,local(a.label)) {
                                         next = Some(index); ui.close();
                                     }
                                 }

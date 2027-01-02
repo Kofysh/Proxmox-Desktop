@@ -30,7 +30,7 @@ Choose a demo on the sign-in screen to explore a standalone host or a cluster wi
 
 [![Application settings window](docs/screenshots/settings.png)](docs/screenshots/settings.png)
 
-Screenshots use simulated data from version 0.1.5; settings and other tool pages are updated in 0.1.6.
+Screenshots use simulated data. The 0.1.7 interface refreshes settings cards, menus, switches and form controls.
 
 ## Native administration
 
@@ -42,9 +42,9 @@ Select **Administration** in the Rust client to manage the active server through
 
 Private and self-signed Proxmox certificates can be approved in the desktop client using their SHA-256 fingerprint. The application rejects a changed certificate until you independently verify and approve it.
 
-[Guide 0.1.6 en français](docs/Proxmox-Desktop-01.md) · [Wiki](https://github.com/Kofysh/Proxmox-Desktop/wiki) · [Available operations](crates/pve/src/admin.txt) · [Development builds](https://github.com/Kofysh/Proxmox-Desktop/actions/workflows/packages.yml)
+[Guide 0.1.7 en français](docs/Proxmox-Desktop-01.md) · [Wiki](https://github.com/Kofysh/Proxmox-Desktop/wiki) · [Available operations](crates/pve/src/admin.txt) · [Development builds](https://github.com/Kofysh/Proxmox-Desktop/actions/workflows/packages.yml)
 
-## Windows and Linux 0.1.6
+## Windows and Linux 0.1.7
 
 **[Windows and Linux downloads](https://github.com/Kofysh/Proxmox-Desktop/releases)** · [Installation guide](docs/installation.md)
 

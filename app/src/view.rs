@@ -55,6 +55,10 @@ pub fn theme(ctx: &egui::Context) {
     visuals.window_fill = dark_card();
     visuals.window_stroke = egui::Stroke::new(1.0_f32, dark_border());
     visuals.window_corner_radius = 12.into();
+    visuals.menu_corner_radius = 10.into();
+    visuals.collapsing_header_frame = true;
+    visuals.button_frame = true;
+    visuals.text_edit_bg_color = Some(rail());
     visuals.extreme_bg_color = rail();
     visuals.faint_bg_color = dark_card();
     visuals.hyperlink_color = coral();
@@ -84,14 +88,16 @@ pub fn theme(ctx: &egui::Context) {
         widget.weak_bg_fill = fill;
         widget.bg_stroke = egui::Stroke::new(1.0_f32, edge);
         widget.fg_stroke = egui::Stroke::new(1.0_f32, ivory());
-        widget.corner_radius = 7.into();
+        widget.corner_radius = 9.into();
         widget.expansion = 0.0;
     }
     ctx.set_visuals(visuals);
     ctx.global_style_mut(|style| {
-        style.spacing.item_spacing = egui::vec2(10.0, 7.0);
-        style.spacing.interact_size.y = 33.0;
-        style.spacing.button_padding = egui::vec2(12.0, 6.0);
+        style.spacing.item_spacing = egui::vec2(10.0, 8.0);
+        style.spacing.combo_width = 180.0;
+        style.spacing.menu_margin = egui::Margin::same(8);
+        style.spacing.interact_size.y = 36.0;
+        style.spacing.button_padding = egui::vec2(13.0, 8.0);
         style
             .text_styles
             .insert(egui::TextStyle::Body, egui::FontId::proportional(14.5));
@@ -207,7 +213,7 @@ fn state(ui: &mut Ui, status: &str) {
         });
 }
 
-fn field(ui: &mut Ui, label: &str, value: &mut String, hint: &str, secret: bool) -> egui::Response {
+pub(crate) fn field(ui: &mut Ui, label: &str, value: &mut String, hint: &str, secret: bool) -> egui::Response {
     let label = ui.label(RichText::new(label).size(13.0).strong());
     ui.add(
         egui::TextEdit::singleline(value)
@@ -223,7 +229,7 @@ pub(crate) fn primary(label: &str) -> egui::Button<'_> {
     egui::Button::new(RichText::new(label).color(charcoal()).strong())
         .fill(coral())
         .stroke(egui::Stroke::new(1.0_f32, coral()))
-        .corner_radius(7)
+        .corner_radius(9)
 }
 
 #[path = "connection.rs"]
@@ -311,13 +317,67 @@ pub(crate) fn navigation_action(ui: &mut Ui, label: &str, selected: bool) -> boo
 /// Shared heading for full-page tools inside the main workspace.
 pub(crate) fn auxiliary_header(ui: &mut Ui, heading: &str) -> bool {
     let mut back = false;
-    ui.horizontal_wrapped(|ui| {
-        title(ui, heading);
-        ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| {
-            back = ui.button(crate::tr("Back")).clicked();
+    ui.horizontal(|ui| {
+        let width = (ui.available_width() - 112.0).max(40.0);
+        ui.allocate_ui_with_layout(egui::vec2(width,40.0),egui::Layout::left_to_right(egui::Align::Center),|ui| {
+            ui.add(egui::Label::new(display(heading,29.0)).truncate());
         });
+        back = ui.add_sized([102.0, 36.0], egui::Button::new(format!("‹  {}", crate::tr("Back")))).clicked();
     });
     ui.separator();
-    ui.add_space(8.0);
+    ui.add_space(12.0);
     back
+}
+
+pub(crate) fn dropdown(
+    ui: &mut Ui, id: impl std::hash::Hash, label: impl Into<egui::WidgetText>,
+    width: f32, contents: impl FnOnce(&mut Ui),
+) {
+    let width = width.min(ui.available_width()).max(40.0);
+    egui::ComboBox::from_id_salt(id).selected_text(label).width(width).height(340.0)
+        .show_ui(ui, |ui| {
+            ui.spacing_mut().item_spacing.y = 5.0;
+            contents(ui);
+        });
+}
+
+pub(crate) fn choice(ui: &mut Ui, selected: bool, label: impl Into<egui::WidgetText>) -> egui::Response {
+    ui.add(egui::Button::selectable(selected, label).frame(true))
+}
+
+pub(crate) fn menu_choice(ui: &mut Ui, selected: bool, label: impl Into<egui::WidgetText>) -> bool {
+    ui.add_sized([ui.available_width().max(40.0), 34.0],
+        egui::Button::selectable(selected, label).frame(true)).clicked()
+}
+
+pub(crate) fn setting_row(ui: &mut Ui, label: &str, width: f32, control: impl FnOnce(&mut Ui)) {
+    if ui.available_width() < width + 140.0 {
+        ui.label(label);
+        control(ui);
+    } else {
+        ui.horizontal(|ui| {
+            let label_width = (ui.available_width() - width - ui.spacing().item_spacing.x).max(40.0);
+            ui.allocate_ui_with_layout(egui::vec2(label_width,36.0), egui::Layout::left_to_right(egui::Align::Center), |ui| {
+                ui.add(egui::Label::new(label).wrap());
+            });
+            ui.allocate_ui_with_layout(egui::vec2(width,36.0),egui::Layout::right_to_left(egui::Align::Center),control);
+        });
+    }
+}
+
+pub(crate) fn toggle(ui: &mut Ui, value: &mut bool, label: &str) -> bool {
+    let mut changed = false;
+    setting_row(ui, label, 48.0, |ui| {
+        let mut response = ui.add_sized([46.0,26.0], egui::Button::new("").frame(false));
+        if response.clicked() { *value = !*value; response.mark_changed(); changed = true; }
+        response.widget_info(|| egui::WidgetInfo::selected(egui::WidgetType::Checkbox, ui.is_enabled(), *value, label));
+        let rect = response.rect.shrink(2.0);
+        let fill = if *value { coral() } else { rail() };
+        let edge = if response.has_focus() || response.hovered() { coral() } else { dark_border() };
+        ui.painter().rect_filled(rect, 20, fill);
+        ui.painter().rect_stroke(rect, 20, egui::Stroke::new(1.0_f32,edge), egui::StrokeKind::Inside);
+        let x = if *value { rect.right() - 11.0 } else { rect.left() + 11.0 };
+        ui.painter().circle_filled(egui::pos2(x, rect.center().y), 7.0, if *value { Color32::WHITE } else { muted_ink() });
+    });
+    changed
 }

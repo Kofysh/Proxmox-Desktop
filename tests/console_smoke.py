@@ -41,7 +41,7 @@ class Fixture(http.server.BaseHTTPRequestHandler):
             return
         if urlsplit(self.path).path == "/":
             self.server.requests.put((parse_qs(urlsplit(self.path).query), self.headers.get("Cookie")))
-            body = b"""<html><title>Console fixture</title><body>Guest console<script>
+            body = b"""<html><title>Console fixture</title><body style="margin:0;background:#112233;color:white"><div id="paint" style="width:160px;height:110px;background:#d52ac7">Guest console</div><script>
              const socket = new WebSocket('wss://' + location.host + '/socket');
              socket.onopen = () => socket.send('fixture-console');
              </script></body></html>"""
@@ -69,13 +69,13 @@ def wait_request(server, process, timeout=30):
     raise RuntimeError("HTTPS console fixture did not receive a request")
 
 
-def exercise(binary, server, viewer, ticket, pin, config):
+def exercise(binary, server, viewer, ticket, pin, config, host="localhost"):
     query = "console=kvm&novnc=1" if viewer == "kvm" else "console=lxc&xtermjs=1"
     if viewer == "shell":
         query = "console=shell&xtermjs=1"
     else:
         query += "&vmid=100"
-    url = f"https://localhost:{server.server_port}/?{query}&node=fixture"
+    url = f"https://{host}:{server.server_port}/?{query}&node=fixture"
     process = subprocess.Popen(
         [str(binary), "--console-fixture", url, pin],
         stdin=subprocess.PIPE, stdout=subprocess.PIPE,
@@ -101,7 +101,16 @@ def exercise(binary, server, viewer, ticket, pin, config):
         assert len(windows) == 1, f"Expected a single application window, got {windows}"
         title = subprocess.check_output(["xdotool", "getwindowname", windows[0]], text=True).strip()
         assert title == "Proxmox Desktop", title
-        print(f"{viewer}: self-signed HTTPS/WSS, private cookie and single desktop window verified")
+        # A successful network request does not prove that the native child was painted.
+        for _ in range(20):
+            histogram = subprocess.check_output(["import", "-window", "root", "-depth", "8", "-format", "%c", "histogram:info:-"], text=True)
+            pixels = sum(int(line.strip().split(":")[0]) for line in histogram.splitlines() if "#D52AC7" in line.upper())
+            if pixels > 3000:
+                break
+            time.sleep(0.5)
+        else:
+            raise AssertionError("The console loaded over HTTPS/WSS but its pixels were not visible")
+        print(f"{viewer} via {host}: self-signed HTTPS/WSS, private cookie and visible single-window rendering verified")
     finally:
         if process.poll() is None:
             process.terminate()
@@ -131,6 +140,7 @@ def main():
         with tempfile.TemporaryDirectory() as config:
             for viewer, ticket in (("kvm", TICKET), ("shell", TICKET), ("lxc", ""), ("lxc", TICKET)):
                 exercise(binary.resolve(), server, viewer, ticket, pin, config)
+            exercise(binary.resolve(), server, "lxc", TICKET, pin, config, "127.0.0.1")
             url = f"https://localhost:{server.server_port}/?console=shell&xtermjs=1&node=fixture"
             rejected = subprocess.run(
                 [str(binary.resolve()), "--console-fixture", url, ":".join(["00"] * 32)],

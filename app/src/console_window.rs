@@ -1,4 +1,4 @@
-use std::{sync::{Arc, atomic::{AtomicBool, Ordering}}, time::Duration};
+use std::{sync::{Arc, atomic::{AtomicBool, AtomicU8, Ordering}}, time::Duration};
 
 use base64::{Engine as _, engine::general_purpose::STANDARD};
 use eframe::egui;
@@ -142,16 +142,34 @@ fn install_certificate(view: &WebView, request: &Request) -> Result<(), String> 
         .map_err(|error| error.to_string())
 }
 
-fn create(frame: &eframe::Frame, request: &Request, bounds: wry::Rect, activity: Arc<AtomicBool>) -> Result<WebView, String> {
+fn create(frame: &eframe::Frame, request: &Request, bounds: wry::Rect, activity: Arc<AtomicBool>, state: Arc<AtomicU8>) -> Result<WebView, String> {
     init_platform()?;
     let target = request.url.clone();
     let view = WebViewBuilder::new()
         .with_incognito(true)
-        .with_visible(false)
+        .with_visible(true)
         .with_bounds(bounds)
         .with_background_color((16, 20, 27, 255))
         .with_initialization_script(r#"
             (() => {
+                if (window !== window.top) return;
+                const report = state => window.ipc?.postMessage(state);
+                // Only report connection lifecycle, never remote terminal content or credentials.
+                const Socket = window.WebSocket;
+                if (Socket) {
+                    window.WebSocket = class extends Socket {
+                        constructor(...args) {
+                            super(...args);
+                            this.addEventListener("open", () => report("console-connected"));
+                            this.addEventListener("error", () => report("console-socket-error"));
+                            this.addEventListener("close", () => report("console-disconnected"));
+                        }
+                    };
+                }
+                window.addEventListener("DOMContentLoaded", () => report("console-loaded"), {once: true});
+                window.addEventListener("error", (e) => {
+                    if (e instanceof ErrorEvent) report("console-page-error");
+                });
                 let last = 0;
                 const activity = () => {
                     const now = Date.now();
@@ -161,11 +179,26 @@ fn create(frame: &eframe::Frame, request: &Request, bounds: wry::Rect, activity:
             })();
         "#)
         .with_ipc_handler(move |message| {
-            if message.body() == "console-activity" { activity.store(true, Ordering::Relaxed); }
+            match message.body().as_str() {
+                "console-activity" => activity.store(true, Ordering::Relaxed),
+                "console-loaded" => { let _ = state.compare_exchange(0, 1, Ordering::Relaxed, Ordering::Relaxed); },
+                "console-connected" => state.store(2, Ordering::Relaxed),
+                "console-socket-error" | "console-disconnected" => state.store(3, Ordering::Relaxed),
+                "console-page-error" => { let _ = state.compare_exchange(0, 4, Ordering::Relaxed, Ordering::Relaxed); let _ = state.compare_exchange(1, 4, Ordering::Relaxed, Ordering::Relaxed); },
+                _ => {}
+            }
         })
         .with_navigation_handler(move |candidate| navigation_allowed(&target, &candidate))
         .with_new_window_req_handler(|_, _| NewWindowResponse::Deny)
         .build_as_child(frame).map_err(|e| e.to_string())?;
+    #[cfg(target_os = "linux")]
+    {
+        use webkit2gtk::{SettingsExt, WebViewExt, HardwareAccelerationPolicy};
+        use wry::WebViewExtUnix;
+        if let Some(settings) = view.webview().settings() {
+            settings.set_hardware_acceleration_policy(HardwareAccelerationPolicy::Never);
+        }
+    }
     install_certificate(&view, request)?;
     if !request.ticket.is_empty() {
         let cookie = wry::cookie::Cookie::build(("PVEAuthCookie", request.ticket.clone()))
@@ -185,6 +218,8 @@ struct Viewer {
     bounds: Option<[i32; 4]>,
     visible: bool,
     activity: Arc<AtomicBool>,
+    state: Arc<AtomicU8>,
+    started: Option<std::time::Instant>,
 }
 
 impl Viewer {
@@ -198,11 +233,34 @@ impl Viewer {
         }
     }
 
+    fn reset(&mut self) {
+        self.hide();
+        self.webview = None;
+        self.error = None;
+        self.bounds = None;
+        self.state = Arc::new(AtomicU8::new(0));
+        self.started = None;
+    }
+
     fn render(&mut self, ui: &mut egui::Ui, frame: &eframe::Frame) {
+        let state = self.state.load(Ordering::Relaxed);
+        let slow = self.started.is_some_and(|t| t.elapsed() > Duration::from_secs(12));
+        ui.horizontal_wrapped(|ui| {
+            let (label, color) = match state {
+                2 => ("Console connected", egui::Color32::from_rgb(125,190,145)),
+                3 => ("Console disconnected", egui::Color32::from_rgb(230,172,103)),
+                4 => ("Console page error", egui::Color32::from_rgb(230,172,103)),
+                1 if slow => ("Waiting for console connection", egui::Color32::from_rgb(230,172,103)),
+                0 if slow => ("Console page did not load", egui::Color32::from_rgb(230,172,103)),
+                _ => ("Connecting console…", ui.visuals().weak_text_color()),
+            };
+            ui.colored_label(color, crate::tr(label));
+            if ui.button(crate::tr("Reload console")).clicked() { self.reset(); }
+        });
         if let Some(error) = &self.error {
             ui.label(egui::RichText::new(crate::tr("Unable to display console")).strong());
             ui.label(error);
-            if ui.button(crate::tr("Retry")).clicked() { self.error = None; }
+            if ui.button(crate::tr("Retry")).clicked() { self.reset(); }
             return;
         }
         let (rect, _) = ui.allocate_exact_size(ui.available_size().max(egui::vec2(1.0, 1.0)), egui::Sense::hover());
@@ -216,7 +274,8 @@ impl Viewer {
             size: wry::dpi::PhysicalSize::new(geometry[2] as u32, geometry[3] as u32).into(),
         };
         if self.webview.is_none() {
-            match create(frame, &self.request, bounds, self.activity.clone()) {
+            self.started = Some(std::time::Instant::now());
+            match create(frame, &self.request, bounds, self.activity.clone(), self.state.clone()) {
                 Ok(view) => self.webview = Some(view),
                 Err(error) => { self.error = Some(error); ui.ctx().request_repaint(); return; }
             }
@@ -264,15 +323,13 @@ impl Deck {
         self.leave();
         if let Some(index) = self.viewers.iter().position(|v| v.request.url == request.url) {
             let viewer = &mut self.viewers[index];
-            if viewer.error.is_some() || viewer.request.certificate != request.certificate {
-                viewer.webview = None;
-                viewer.error = None;
-                viewer.bounds = None;
+            if viewer.error.is_some() || viewer.request.certificate != request.certificate || viewer.request.ticket != request.ticket || viewer.state.load(Ordering::Relaxed) >= 3 {
+                viewer.reset();
                 viewer.request = request;
             }
             self.active = Some(index);
         } else {
-            self.viewers.push(Viewer { request, webview: None, error: None, bounds: None, visible: false, activity: Arc::new(AtomicBool::new(false)) });
+            self.viewers.push(Viewer { request, webview: None, error: None, bounds: None, visible: false, activity: Arc::new(AtomicBool::new(false)), state: Arc::new(AtomicU8::new(0)), started: None });
             self.active = Some(self.viewers.len() - 1);
         }
     }

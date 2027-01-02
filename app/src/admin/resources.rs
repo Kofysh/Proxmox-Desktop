@@ -146,14 +146,14 @@ impl Administration {
                 changed=true;
             }
             if a.fields.iter().any(|f| matches!(f.name,"scsi0"|"rootfs"|"ide2")) {
-                ui.menu_button(tr("Storage"),|ui|{
+                crate::view::dropdown(ui,"resource_storage",tr("Storage"),180.0,|ui|{
                     for (n,types) in &self.resources.storage {
                         if types.split(',').any(|t| t == if lxc {"rootdir"} else {"images"}) && ui.button(n.as_str()).clicked() {
                             self.hardware.storage=n.clone(); ui.close();
                         }
                     }
                 });
-                ui.menu_button(if lxc {tr("Template")} else {"ISO"},|ui|{
+                crate::view::dropdown(ui,"resource_media",if lxc {tr("Template")} else {"ISO"},180.0,|ui|{
                     for image in &self.resources.media {
                         if image.contains(if lxc {":vztmpl/"}else{":iso/"}) && ui.button(image.as_str()).clicked() {
                             self.hardware.image=image.clone();
@@ -164,7 +164,7 @@ impl Administration {
                 });
             }
             if a.fields.iter().any(|f| f.name=="net0") {
-                ui.menu_button("Bridge",|ui|{
+                crate::view::dropdown(ui,"resource_bridge","Bridge",155.0,|ui|{
                     for n in &self.resources.bridges {
                         if ui.button(n.as_str()).clicked() {self.hardware.bridge=n.clone();ui.close();}
                     }
@@ -185,7 +185,7 @@ impl Administration {
                 }
             }
             if a.label=="PCI et USB" {
-                ui.menu_button("PCI",|ui|{
+                crate::view::dropdown(ui,"resource_pci","PCI",155.0,|ui|{
                     for id in &self.resources.pci {
                         if ui.button(id.as_str()).clicked() {self.inputs.insert("hostpci0".into(),id.clone());changed=true;ui.close();}
                     }

@@ -29,6 +29,11 @@ pub(crate) fn app_icon() -> egui::IconData {
 }
 
 fn main() -> eframe::Result {
+    #[cfg(all(feature = "embedded-console", target_os = "linux"))]
+    if std::env::var_os("WEBKIT_DISABLE_DMABUF_RENDERER").is_none() {
+        // Set before GTK, WebKit or the application event loop starts threads.
+        unsafe { std::env::set_var("WEBKIT_DISABLE_DMABUF_RENDERER", "1"); }
+    }
     #[cfg(all(feature = "console-fixture", any(windows, target_os = "linux")))]
     let mut fixture = console_window::fixture_request();
     let standalone_demo = std::env::args().any(|arg| arg == "--demo-standalone");
@@ -724,31 +729,7 @@ impl Desktop {
     }
 
     fn server_list(&mut self, ui: &mut egui::Ui) {
-        let can_switch = self.can_switch_workspace();
-        let mut selected = None;
-        let mut add = false;
-        egui::CollapsingHeader::new(tr("Servers"))
-            .id_salt("sidebar_server_list")
-            .default_open(false)
-            .show(ui, |ui| {
-                for (index, server) in self.parked.iter().enumerate() {
-                    let label = server.workspace_label();
-                    if ui.add_enabled(
-                        can_switch && server.can_switch_workspace(),
-                        egui::Button::new(label).frame(false),
-                    ).clicked() {
-                        selected = Some(index);
-                    }
-                }
-                if self.session.is_some() && ui.add_enabled(can_switch, egui::Button::new(tr("+ Server"))).clicked() {
-                    add = true;
-                }
-            });
-        if let Some(index) = selected {
-            self.switch_workspace(index);
-        } else if add {
-            self.new_connection();
-        }
+        self.server_menu(ui);
     }
 
     fn server_menu(&mut self, ui: &mut egui::Ui) {
@@ -758,7 +739,7 @@ impl Desktop {
         let mut selected = None;
         let mut add = false;
         let can_switch = self.can_switch_workspace();
-        ui.menu_button(tr("Servers"), |ui| {
+        crate::view::dropdown(ui, "server_menu", tr("Servers"), 225.0, |ui| {
             let current = if self.inventory.is_some() { self.workspace_label() } else { tr("New connection").into() };
             ui.label(egui::RichText::new(current).strong());
             ui.separator();
@@ -768,12 +749,12 @@ impl Desktop {
                 } else {
                     format!("{} · stale", server.workspace_label())
                 };
-                if ui.add_enabled(can_switch && server.can_switch_workspace(), egui::Button::new(label)).clicked() {
+                if ui.add_enabled(can_switch && server.can_switch_workspace(), egui::Button::new(label).min_size(egui::vec2(ui.available_width(),34.0))).clicked() {
                     selected = Some(index);
                     ui.close();
                 }
             }
-            if self.session.is_some() && ui.add_enabled(can_switch, egui::Button::new(tr("+ Server"))).clicked() {
+            if self.session.is_some() && ui.add_enabled(can_switch, crate::view::primary(tr("+ Server"))).clicked() {
                 add = true;
                 ui.close();
             }

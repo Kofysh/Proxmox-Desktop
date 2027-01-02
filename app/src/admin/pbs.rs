@@ -44,6 +44,8 @@ impl BackupServer {
         let mut request=None;
         ui.add_enabled_ui(editable, |ui| {
             let mut changed=false;
+            crate::view::card(ui, |ui| {
+            ui.heading(tr("Connection"));
             for (name,value,hint,secret) in [
                 ("HTTPS", &mut self.url, "https://pbs.example:8007",false),
                 (tr("Datastore"),&mut self.store,"backup",false),
@@ -51,17 +53,15 @@ impl BackupServer {
                 ("Token ID",&mut self.token,"user@pbs!desktop",false),
                 (tr("Token secret"),&mut self.secret,"",true),
             ] {
-                ui.horizontal_wrapped(|ui|{
-                    ui.label(name);
-                    changed |= ui.add(egui::TextEdit::singleline(value).password(secret).hint_text(hint)).changed();
-                });
+                changed |= crate::view::field(ui,name,value,hint,secret).changed();
             }
             if changed {self.status=None;self.selected=None;self.confirm.clear();}
             ui.horizontal(|ui|{
-                if ui.add_enabled(self.request(false).is_some(),egui::Button::new(tr("List backups"))).clicked() {
+                if ui.add_enabled(self.request(false).is_some(),crate::view::primary(tr("List backups"))).clicked() {
                     request=self.request(false);
                 }
                 if ui.button(tr("Disconnect")).clicked() { *self=Self::default(); }
+            });
             });
             if let Some(result)=&self.status {
                 match result {
@@ -121,7 +121,7 @@ impl Desktop {
         let write=!preferences::readonly() && !self.demo && self.session.is_some();
         let mut request=None;
         egui::ScrollArea::vertical().id_salt("backup_server").show(ui,|ui|{
-            ui.set_max_width(820.0);
+            ui.set_max_width(760.0);
             request=self.pbs.panel(ui,!busy && !self.demo,write);
         });
         if let Some(req)=request {

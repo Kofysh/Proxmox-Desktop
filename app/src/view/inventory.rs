@@ -20,9 +20,9 @@ impl Desktop {
             search.widget_info(|| {
                 egui::WidgetInfo::labeled(egui::WidgetType::TextEdit, true, crate::language::tr("Search guests"))
             });
-            ui.selectable_value(&mut self.kind, None, crate::language::tr("All"));
-            ui.selectable_value(&mut self.kind, Some(Kind::Vm), "VMs");
-            ui.selectable_value(&mut self.kind, Some(Kind::Container), "LXC");
+            if crate::view::choice(ui,self.kind == None,crate::language::tr("All")).clicked() { self.kind = None; }
+            if crate::view::choice(ui,self.kind == Some(Kind::Vm),"VMs").clicked() { self.kind = Some(Kind::Vm); }
+            if crate::view::choice(ui,self.kind == Some(Kind::Container),"LXC").clicked() { self.kind = Some(Kind::Container); }
             egui::ComboBox::from_id_salt("guest_status")
                 .width(100.0)
                 .selected_text(self.status.label())

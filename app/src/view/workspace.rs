@@ -343,13 +343,13 @@ impl Desktop {
                 self.server_menu(ui);
                 if ui.button(crate::language::tr("Search")).clicked() { self.open_auxiliary(crate::Auxiliary::Search); }
                 if ui.add_enabled_ui(self.work.is_none(), |ui| self.admin.quick_menu(ui)).inner { self.navigate(Page::Administration); }
-                ui.menu_button(crate::language::tr("Tools"), |ui| {
+                crate::view::dropdown(ui,"tools",crate::language::tr("Tools"),140.0, |ui| {
                     ui.set_min_width(210.0);
                     self.management_actions(ui);
                     self.host_terminal_menu(ui);
                 });
                 if !self.auxiliary_active() && self.page == Page::Administration && let Some(snapshot) = &self.inventory {
-                    ui.menu_button(crate::language::tr("Resources"), |ui| {
+                    crate::view::dropdown(ui,"resources",crate::language::tr("Resources"),170.0, |ui| {
                         ui.add_enabled_ui(self.work.is_none(), |ui| self.admin.tree(ui,snapshot));
                     });
                 }
@@ -362,7 +362,7 @@ impl Desktop {
     fn host_terminal_menu(&mut self, ui: &mut Ui) {
         let (Some(session), Some(snapshot)) = (self.session.clone(), self.inventory.as_ref()) else { return; };
         let mut terminal = None;
-        ui.menu_button(crate::language::tr("Host terminal"), |ui| {
+        crate::view::dropdown(ui,"host_terminal",crate::language::tr("Host terminal"),220.0, |ui| {
             for (name, status) in &snapshot.hosts {
                 if ui.add_enabled(!crate::preferences::readonly() && status == "online" && self.work.is_none(), egui::Button::new(name.as_str())).clicked() {
                     terminal = Some(name.clone());

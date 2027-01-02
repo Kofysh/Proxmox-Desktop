@@ -210,71 +210,107 @@ impl Desktop {
         let mut changed = false;
         egui::ScrollArea::vertical().id_salt("desktop_preferences").auto_shrink([false,false])
             .show(ui, |ui| {
-                ui.set_max_width(800.0);
-                ui.heading(tr("Appearance"));
-                ui.horizontal(|ui| {
-                    for (n,label) in [tr("Dark"),tr("Light"),tr("System")].iter().enumerate() {
-                        changed |= ui.selectable_value(&mut cfg.theme,n as u8,*label).changed();
-                    }
-                });
-                ui.separator();
-                ui.heading(tr("Navigation"));
-                ui.horizontal(|ui| {
-                    ui.label(tr("Search shortcut"));
-                    for key in ["K","P","J"] {
-                        changed |= ui.selectable_value(&mut cfg.shortcut,key.to_string(),format!("Ctrl+{key}")).changed();
-                    }
-                });
-                egui::CollapsingHeader::new(tr("Navigation shortcuts")).show(ui,|ui| {
-                    for (i,key) in ["Inventory","Administration","Hosts","Activity"].iter().enumerate() {
-                        ui.horizontal(|ui| {
-                            ui.label(tr(key));
-                            let index=cfg.shortcuts[i];
-                            egui::ComboBox::from_id_salt(("navkey",i)).selected_text(if index==0 {"—".into()}else{format!("Alt+{index}")}).show_ui(ui,|ui|{
-                                for n in 0..=9 {
-                                    if n!=0 && index!=n && cfg.shortcuts.contains(&n) {continue;}
-                                    changed |= ui.selectable_value(&mut cfg.shortcuts[i],n,if n==0 {"—".into()}else{format!("Alt+{n}")}).changed();
+                ui.set_max_width(1050.0);
+                use crate::view::{card, dropdown, setting_row, toggle};
+                card(ui, |ui| {
+                    ui.heading(tr("Appearance"));
+                    setting_row(ui, tr("Theme"), 200.0, |ui| {
+                        let themes = [tr("Dark"), tr("Light"), tr("System")];
+                        dropdown(ui, "theme", themes.get(cfg.theme as usize).copied().unwrap_or(themes[0]), 200.0, |ui| {
+                            for (n,label) in themes.into_iter().enumerate() {
+                                if crate::view::menu_choice(ui, cfg.theme == n as u8, label) {
+                                    changed |= cfg.theme != n as u8;
+                                    cfg.theme = n as u8;
+                                    ui.close();
                                 }
-                            });
+                            }
                         });
-                    }
+                    });
+                    setting_row(ui, tr("Language"), 200.0, |ui| {
+                        dropdown(ui, "locale", if cfg.french { "Français" } else { "English" }, 200.0, |ui| {
+                            for (value,label) in [(false,"English"),(true,"Français")] {
+                                if crate::view::menu_choice(ui,cfg.french == value,label) {
+                                    changed |= cfg.french != value;
+                                    cfg.french = value;
+                                    ui.close();
+                                }
+                            }
+                        });
+                    });
                 });
-                egui::CollapsingHeader::new(tr("Dashboard")).show(ui,|ui| {
-                    for (i,key) in ["Mean guest CPU","Allocated RAM in use","Network RX + TX","Reported disk usage"].iter().enumerate() {
-                        let mut visible=!cfg.hidden_metrics[i];
-                        if ui.checkbox(&mut visible,tr(key)).changed() {cfg.hidden_metrics[i]=!visible;changed=true;}
-                    }
-                });
-                ui.separator();
-                ui.heading(tr("Security"));
-                changed |= ui.checkbox(&mut cfg.readonly, tr("Read only")).changed();
-                egui::CollapsingHeader::new(tr("Trusted certificates")).show(ui, |ui| {
-                    let mut remove = None;
-                    if cfg.certificates.is_empty() { ui.label(tr("No trusted server certificates")); }
-                    for (origin, fingerprint) in &cfg.certificates {
-                        ui.label(origin);
-                        ui.small(fingerprint);
-                        if ui.button(tr("Forget certificate")).clicked() { remove = Some(origin.clone()); }
-                        ui.separator();
-                    }
-                    if let Some(origin) = remove { cfg.certificates.remove(&origin); changed = true; }
-                });
-                ui.label(tr("Sign out after inactivity (minutes, 0 disables)"));
-                changed |= ui.add(egui::DragValue::new(&mut cfg.lock_minutes).range(0..=1440)).changed();
-                changed |= ui.checkbox(&mut cfg.french, "Français").changed();
-                ui.separator();
-                ui.heading(tr("Updates and notifications"));
-                changed |= ui.checkbox(&mut cfg.notifications, tr("Task notifications")).changed();
-                changed |= ui.checkbox(&mut cfg.updates, tr("Check for updates at startup")).changed();
-                changed |= ui.checkbox(&mut cfg.daily,tr("Check for updates daily")).changed();
-                changed |= ui.checkbox(&mut cfg.download,tr("Download portable updates")).changed();
-                if ui.button(tr("Check now")).clicked() { check(ui.ctx(), cfg.download); }
-                let status = UPDATE.get_or_init(Default::default).lock().unwrap().clone();
-                if !status.is_empty() { ui.label(status); }
-                if self.inventory.is_none() && self.work.is_none() && self.second_factor.is_none() && self.certificate_review.is_none() {
+                card(ui, |ui| {
+                    ui.heading(tr("Navigation"));
+                    setting_row(ui, tr("Search shortcut"), 200.0, |ui| {
+                        dropdown(ui,"search_shortcut",format!("Ctrl+{}",if cfg.shortcut.is_empty() {"K"} else {cfg.shortcut.as_str()}),200.0,|ui| {
+                            for key in ["K","P","J"] {
+                                if crate::view::menu_choice(ui,cfg.shortcut == key,format!("Ctrl+{key}")) {
+                                    changed |= cfg.shortcut != key;
+                                    cfg.shortcut = key.into();
+                                    ui.close();
+                                }
+                            }
+                        });
+                    });
                     ui.separator();
-                    ui.heading(tr("Profiles"));
-                    ui.vertical(|ui| {
+                    egui::CollapsingHeader::new(tr("Navigation shortcuts")).show(ui,|ui| {
+                        for (i,key) in ["Inventory","Administration","Hosts","Activity"].iter().enumerate() {
+                            setting_row(ui,tr(key),200.0,|ui| {
+                                let index=cfg.shortcuts[i];
+                                dropdown(ui,("navkey",i),if index==0 {"—".into()}else{format!("Alt+{index}")},200.0,|ui|{
+                                    for n in 0..=9 {
+                                        if n!=0 && index!=n && cfg.shortcuts.contains(&n) {continue;}
+                                        if crate::view::menu_choice(ui,index==n,if n==0 {"—".into()}else{format!("Alt+{n}")}) {
+                                            changed |= index!=n;
+                                            cfg.shortcuts[i]=n;
+                                            ui.close();
+                                        }
+                                    }
+                                });
+                            });
+                        }
+                    });
+                    egui::CollapsingHeader::new(tr("Dashboard")).show(ui,|ui| {
+                        for (i,key) in ["Mean guest CPU","Allocated RAM in use","Network RX + TX","Reported disk usage"].iter().enumerate() {
+                            let mut visible=!cfg.hidden_metrics[i];
+                            if toggle(ui,&mut visible,tr(key)) {cfg.hidden_metrics[i]=!visible;changed=true;}
+                        }
+                    });
+                });
+                card(ui, |ui| {
+                    ui.heading(tr("Security"));
+                    changed |= toggle(ui,&mut cfg.readonly,tr("Read only"));
+                    setting_row(ui,tr("Sign out after inactivity (minutes, 0 disables)"),140.0,|ui| {
+                        changed |= ui.add_sized([130.0,36.0],egui::DragValue::new(&mut cfg.lock_minutes).range(0..=1440)).changed();
+                    });
+                    ui.separator();
+                    egui::CollapsingHeader::new(tr("Trusted certificates")).show(ui, |ui| {
+                        let mut remove = None;
+                        if cfg.certificates.is_empty() { ui.label(tr("No trusted server certificates")); }
+                        for (origin, fingerprint) in &cfg.certificates {
+                            ui.push_id(origin, |ui| {
+                                ui.strong(origin);
+                                ui.add(egui::Label::new(egui::RichText::new(fingerprint).monospace().size(12.0)).wrap().selectable(true));
+                                if ui.button(tr("Forget certificate")).clicked() { remove = Some(origin.clone()); }
+                                ui.separator();
+                            });
+                        }
+                        if let Some(origin) = remove { cfg.certificates.remove(&origin); changed = true; }
+                    });
+                });
+                card(ui, |ui| {
+                    ui.heading(tr("Updates and notifications"));
+                    changed |= toggle(ui,&mut cfg.notifications,tr("Task notifications"));
+                    changed |= toggle(ui,&mut cfg.updates,tr("Check for updates at startup"));
+                    changed |= toggle(ui,&mut cfg.daily,tr("Check for updates daily"));
+                    changed |= toggle(ui,&mut cfg.download,tr("Download portable updates"));
+                    ui.separator();
+                    if ui.add(crate::view::primary(tr("Check now"))).clicked() { check(ui.ctx(), cfg.download); }
+                    let status = UPDATE.get_or_init(Default::default).lock().unwrap().clone();
+                    if !status.is_empty() { ui.label(status); }
+                });
+                if self.inventory.is_none() && self.work.is_none() && self.second_factor.is_none() && self.certificate_review.is_none() {
+                    card(ui, |ui| {
+                        ui.heading(tr("Profiles"));
                         let current = backend::server_origin(&self.base).ok().filter(|_| !self.identity.trim().is_empty())
                             .map(|server| Profile { server,account:self.identity.trim().into(),token:self.token_auth });
                         if let Some(p) = current && !cfg.profiles.contains(&p) && ui.button(tr("Save profile")).clicked() {
@@ -303,8 +339,7 @@ impl Desktop {
                         }
                     });
                 }
-                ui.separator();
-                crate::tray::minimize_button(ui,&mut self.tray);
+                card(ui, |ui| { crate::tray::minimize_button(ui,&mut self.tray); });
             });
         if changed {
             READONLY.store(cfg.readonly,Ordering::Relaxed);
