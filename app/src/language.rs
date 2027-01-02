@@ -20,6 +20,7 @@ pub fn tr(text: &'static str) -> &'static str {
         "Actions" => "Actions",
         "Console" => "Console",
         "Consoles" => "Consoles",
+        "Back" => "Retour",
         "Back to workspace" => "Retour à l’espace de travail",
         "Retry" => "Réessayer",
         "Unable to display console" => "Impossible d’afficher la console",

@@ -209,7 +209,7 @@ impl Desktop {
                                         });
                                     });
                                     ui.horizontal_wrapped(|ui| {
-                                        if ui.button(tr("Settings")).clicked() { self.settings_open = true; }
+                                        if ui.button(tr("Settings")).clicked() { self.open_auxiliary(crate::Auxiliary::Settings); }
                                         self.server_menu(ui);
                                     });
                                 });

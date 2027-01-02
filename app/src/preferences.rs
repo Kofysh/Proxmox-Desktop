@@ -177,11 +177,15 @@ impl Desktop {
             if due { check(ui.ctx(), cfg.download); }
             ui.ctx().request_repaint_after(Duration::from_secs(3600));
         }
-        if self.inventory.is_some() {
+        if self.inventory.is_some() && self.confirmation.is_none() && self.management.pending.is_none() {
             let keys=[egui::Key::Num1,egui::Key::Num2,egui::Key::Num3,egui::Key::Num4,egui::Key::Num5,egui::Key::Num6,egui::Key::Num7,egui::Key::Num8,egui::Key::Num9];
             for (i,page) in [Page::Inventory,Page::Administration,Page::Hosts,Page::Activity].into_iter().enumerate(){
                 if let Some(key)=keys.get(cfg.shortcuts[i].wrapping_sub(1) as usize)
-                    && ui.input_mut(|input|input.consume_key(egui::Modifiers::ALT,*key)) { self.leave_console(); self.page=page; }
+                    && ui.input_mut(|input|input.consume_key(egui::Modifiers::ALT,*key)) { self.navigate(page); }
+            }
+            let key = match cfg.shortcut.as_str() { "J" => egui::Key::J, "P" => egui::Key::P, _ => egui::Key::K };
+            if ui.input_mut(|i| i.consume_key(egui::Modifiers::CTRL,key)) {
+                if self.finder { self.close_auxiliary(); } else { self.open_auxiliary(crate::Auxiliary::Search); }
             }
         }
         drop(cfg);
@@ -192,23 +196,21 @@ impl Desktop {
         let cfg = settings().lock().unwrap();
         let key = if cfg.shortcut.is_empty() { "K" } else { cfg.shortcut.as_str() };
         if ui.add_sized([ui.available_width(), 32.0], egui::Button::new(format!("{}  Ctrl+{key}", tr("Search")))).clicked() {
-            self.finder = true;
+            self.open_auxiliary(crate::Auxiliary::Search);
         }
     }
 
     pub fn preferences(&mut self, ui: &mut egui::Ui) {
         if !self.settings_open { return; }
-        let mut open = self.settings_open;
+        if crate::view::auxiliary_header(ui, tr("Settings")) {
+            self.close_auxiliary();
+            return;
+        }
         let mut cfg = settings().lock().unwrap();
         let mut changed = false;
-        egui::Window::new(tr("Settings"))
-            .id(egui::Id::new("desktop_preferences"))
-            .open(&mut open)
-            .default_width(500.0)
-            .default_height(590.0)
-            .anchor(egui::Align2::CENTER_CENTER, egui::Vec2::ZERO)
-            .vscroll(true)
-            .show(ui.ctx(), |ui| {
+        egui::ScrollArea::vertical().id_salt("desktop_preferences").auto_shrink([false,false])
+            .show(ui, |ui| {
+                ui.set_max_width(800.0);
                 ui.heading(tr("Appearance"));
                 ui.horizontal(|ui| {
                     for (n,label) in [tr("Dark"),tr("Light"),tr("System")].iter().enumerate() {
@@ -223,7 +225,7 @@ impl Desktop {
                         changed |= ui.selectable_value(&mut cfg.shortcut,key.to_string(),format!("Ctrl+{key}")).changed();
                     }
                 });
-                ui.menu_button(tr("Navigation shortcuts"),|ui| {
+                egui::CollapsingHeader::new(tr("Navigation shortcuts")).show(ui,|ui| {
                     for (i,key) in ["Inventory","Administration","Hosts","Activity"].iter().enumerate() {
                         ui.horizontal(|ui| {
                             ui.label(tr(key));
@@ -237,7 +239,7 @@ impl Desktop {
                         });
                     }
                 });
-                ui.menu_button(tr("Dashboard"),|ui| {
+                egui::CollapsingHeader::new(tr("Dashboard")).show(ui,|ui| {
                     for (i,key) in ["Mean guest CPU","Allocated RAM in use","Network RX + TX","Reported disk usage"].iter().enumerate() {
                         let mut visible=!cfg.hidden_metrics[i];
                         if ui.checkbox(&mut visible,tr(key)).changed() {cfg.hidden_metrics[i]=!visible;changed=true;}
@@ -246,7 +248,7 @@ impl Desktop {
                 ui.separator();
                 ui.heading(tr("Security"));
                 changed |= ui.checkbox(&mut cfg.readonly, tr("Read only")).changed();
-                ui.menu_button(tr("Trusted certificates"), |ui| {
+                egui::CollapsingHeader::new(tr("Trusted certificates")).show(ui, |ui| {
                     let mut remove = None;
                     if cfg.certificates.is_empty() { ui.label(tr("No trusted server certificates")); }
                     for (origin, fingerprint) in &cfg.certificates {
@@ -268,10 +270,7 @@ impl Desktop {
                 changed |= ui.checkbox(&mut cfg.download,tr("Download portable updates")).changed();
                 if ui.button(tr("Check now")).clicked() { check(ui.ctx(), cfg.download); }
                 let status = UPDATE.get_or_init(Default::default).lock().unwrap().clone();
-                if status.starts_with("v") {
-                    let tag = status.lines().next().unwrap_or_default();
-                    ui.hyperlink_to(tag, format!("https://github.com/Kofysh/Proxmox-Desktop/releases/tag/{tag}"));
-                } else if !status.is_empty() { ui.label(status); }
+                if !status.is_empty() { ui.label(status); }
                 if self.inventory.is_none() && self.work.is_none() && self.second_factor.is_none() && self.certificate_review.is_none() {
                     ui.separator();
                     ui.heading(tr("Profiles"));
@@ -307,7 +306,6 @@ impl Desktop {
                 ui.separator();
                 crate::tray::minimize_button(ui,&mut self.tray);
             });
-        self.settings_open = open;
         if changed {
             READONLY.store(cfg.readonly,Ordering::Relaxed);
             FRENCH.store(cfg.french,Ordering::Relaxed);
@@ -383,15 +381,17 @@ impl Desktop {
     pub fn finder_ui(&mut self,ui: &mut egui::Ui) {
         if self.inventory.is_none() { return; }
         let mut cfg = settings().lock().unwrap();
-        let key = match cfg.shortcut.as_str() { "J" => egui::Key::J, "P" => egui::Key::P, _ => egui::Key::K };
-        if ui.input_mut(|i| i.consume_key(egui::Modifiers::CTRL,key)) { self.finder = !self.finder; }
         if !self.finder { return; }
-        let mut open = true;
+        if crate::view::auxiliary_header(ui, tr("Search all servers")) {
+            self.close_auxiliary();
+            return;
+        }
         let mut choice = None;
         let mut changed = false;
         let mut query = std::mem::take(&mut self.query);
-        egui::Window::new(tr("Search all servers")).open(&mut open).default_width(510.0).show(ui.ctx(), |ui| {
-            ui.text_edit_singleline(&mut query).request_focus();
+        ui.vertical(|ui| {
+            let input = ui.add(egui::TextEdit::singleline(&mut query).desired_width(ui.available_width()));
+            if ui.memory(|m| m.focused().is_none()) { input.request_focus(); }
             let q = query.to_lowercase();
             let mut rows = vec![];
             for (index, server) in std::iter::once(&*self).chain(self.parked.iter()).enumerate() {
@@ -406,7 +406,7 @@ impl Desktop {
                 }
             }
             rows.sort_by_key(|r| r.0);
-            egui::ScrollArea::vertical().max_height(380.0).show(ui,|ui| {
+            egui::ScrollArea::vertical().id_salt("search_results").show(ui,|ui| {
                 for (other,index,id,label,key) in rows {
                     ui.horizontal(|ui| {
                         if ui.button(if other {"☆"} else {"★"}).clicked() {
@@ -421,13 +421,13 @@ impl Desktop {
         if changed && save(&cfg).is_err() { self.notify("Could not save preferences.",true); }
         drop(cfg);
         self.query = query;
-        self.finder = open && !ui.input(|i|i.key_pressed(egui::Key::Escape));
+        self.finder = !ui.input(|i|i.key_pressed(egui::Key::Escape));
         if let Some((index,key)) = choice && self.can_switch_workspace() {
             if index > 0 {
                 if !self.parked[index-1].can_switch_workspace() { return; }
                 self.switch_workspace(index-1);
             }
-            self.finder = false;
+            self.close_auxiliary();
             self.query.clear();
             self.search.clear();
             self.status = Status::Any;

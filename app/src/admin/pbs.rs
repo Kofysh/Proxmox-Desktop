@@ -115,16 +115,15 @@ impl Request {
 
 impl Desktop {
     pub(crate) fn backup_server(&mut self,ui:&mut egui::Ui) {
-        let mut open=self.pbs_open;
-        if !open { return; }
+        if !self.pbs_open { return; }
+        if crate::view::auxiliary_header(ui, "Proxmox Backup Server") { self.close_auxiliary(); return; }
         let busy=self.work.is_some();
         let write=!preferences::readonly() && !self.demo && self.session.is_some();
         let mut request=None;
-        egui::Window::new("Proxmox Backup Server").open(&mut open).vscroll(true).default_width(470.).show(ui.ctx(),|ui|{
+        egui::ScrollArea::vertical().id_salt("backup_server").show(ui,|ui|{
+            ui.set_max_width(820.0);
             request=self.pbs.panel(ui,!busy && !self.demo,write);
         });
-        self.pbs_open=open;
-        if !open {self.pbs=BackupServer::default();return;}
         if let Some(req)=request {
             self.start_work(ui.ctx(),WorkKind::Admin,"PBS…",move||Response::BackupServer(req.execute()));
         }

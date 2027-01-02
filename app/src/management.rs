@@ -115,40 +115,40 @@ impl Desktop {
     pub fn management_actions(&mut self, ui: &mut egui::Ui) {
         if self.inventory.is_none() { return; }
         if crate::view::navigation_action(ui, crate::tr("All servers"), self.management.dashboard) {
-            self.leave_console();
-            self.management.dashboard = !self.management.dashboard;
+            self.open_auxiliary(crate::Auxiliary::Overview);
         }
         if self.session.is_some() {
             if crate::view::navigation_action(ui, "Proxmox Backup Server", self.pbs_open) {
-                self.leave_console();
-                self.pbs_open = !self.pbs_open;
+                self.open_auxiliary(crate::Auxiliary::BackupServer);
             }
             if crate::view::navigation_action(ui, crate::tr("Guest operations"), self.management.tools) {
-                self.leave_console();
-                self.management.tools = !self.management.tools;
+                self.open_auxiliary(crate::Auxiliary::GuestOperations);
             }
         }
     }
 
     pub fn open_guest_operations(&mut self) {
-        if self.session.is_some() { self.management.tools = true; }
+        if self.session.is_some() { self.open_auxiliary(crate::Auxiliary::GuestOperations); }
     }
 
     pub fn management_ui(&mut self, ui: &mut egui::Ui) {
         if self.inventory.is_none() { return; }
         let context = ui.ctx().clone(); let ctx = &context;
-        let mut dashboard = self.management.dashboard;
-        egui::Window::new(crate::language::tr("Server overview")).open(&mut dashboard).default_width(430.0).vscroll(true).show(ctx, |ui| {
-            graph(ui,self);
-            for server in &self.parked { graph(ui,server); }
-        });
-        self.management.dashboard = dashboard;
+        if self.management.dashboard {
+            if crate::view::auxiliary_header(ui, crate::tr("Server overview")) { self.close_auxiliary(); return; }
+            egui::ScrollArea::vertical().id_salt("server_overview").show(ui, |ui| {
+                crate::view::card(ui, |ui| graph(ui,self));
+                for server in &self.parked { crate::view::card(ui, |ui| graph(ui,server)); }
+            });
+            return;
+        }
+        if !self.management.tools { return; }
+        if crate::view::auxiliary_header(ui, crate::tr("Guest operations")) { self.close_auxiliary(); return; }
         let Some(session) = self.session.clone() else { return };
         let Some(snapshot) = &self.inventory else { return };
         let fresh = self.inventory_fresh(Instant::now());
-        let mut tools = self.management.tools;
         let mut fetch = None;
-        egui::Window::new(crate::language::tr("Guest operations")).open(&mut tools).vscroll(true).show(ctx, |ui| {
+        egui::ScrollArea::vertical().id_salt("guest_operations").show(ui, |ui| {
             let Some(g) = snapshot.guests.iter().find(|g| Some(&g.key) == self.selected.as_ref()) else {
                 ui.label(crate::language::tr("Select a guest in Inventory."));
                 return;
@@ -207,7 +207,6 @@ impl Desktop {
                 }
             });
         });
-        self.management.tools = tools;
         if let Some((key,node)) = fetch {
             let client = session.client.clone();
             self.start_work(ctx, WorkKind::Console,crate::language::tr("Loading snapshots…"),move || {

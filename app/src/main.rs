@@ -87,6 +87,15 @@ enum Page {
     Activity,
 }
 
+#[derive(Copy, Clone)]
+enum Auxiliary {
+    Settings,
+    Search,
+    Overview,
+    GuestOperations,
+    BackupServer,
+}
+
 #[derive(Default, PartialEq, Copy, Clone)]
 enum Status {
     #[default]
@@ -303,7 +312,7 @@ impl Desktop {
                 self.otp.clear();
             }
             #[cfg(all(feature = "embedded-console", any(windows, target_os = "linux")))]
-            Response::Viewer(request) => self.consoles.open(request),
+            Response::Viewer(request) => { self.close_auxiliary(); self.consoles.open(request); },
             Response::SessionExpired => {
                 #[cfg(all(feature = "embedded-console", any(windows, target_os = "linux")))]
                 self.consoles.clear();
@@ -614,8 +623,50 @@ impl Desktop {
         self.consoles.leave();
     }
 
+    fn auxiliary_active(&self) -> bool {
+        self.settings_open || self.finder || self.management.dashboard || self.management.tools || self.pbs_open
+    }
+
+    fn close_auxiliary(&mut self) {
+        self.settings_open = false;
+        self.finder = false;
+        self.management.dashboard = false;
+        self.management.tools = false;
+        if self.pbs_open { self.pbs = Default::default(); }
+        self.pbs_open = false;
+    }
+
+    fn open_auxiliary(&mut self, page: Auxiliary) {
+        if self.confirmation.is_some() || self.management.pending.is_some() { return; }
+        let already_open = match page {
+            Auxiliary::Settings => self.settings_open,
+            Auxiliary::Search => self.finder,
+            Auxiliary::Overview => self.management.dashboard,
+            Auxiliary::GuestOperations => self.management.tools,
+            Auxiliary::BackupServer => self.pbs_open,
+        };
+        if already_open { return; }
+        self.leave_console();
+        self.close_auxiliary();
+        match page {
+            Auxiliary::Settings => self.settings_open = true,
+            Auxiliary::Search => self.finder = true,
+            Auxiliary::Overview => self.management.dashboard = true,
+            Auxiliary::GuestOperations => self.management.tools = true,
+            Auxiliary::BackupServer => self.pbs_open = true,
+        }
+    }
+
+    fn navigate(&mut self, page: Page) {
+        if self.confirmation.is_some() || self.management.pending.is_some() { return; }
+        self.leave_console();
+        self.close_auxiliary();
+        self.page = page;
+    }
+
     fn deactivate_workspace(&mut self) {
         self.leave_console();
+        self.close_auxiliary();
         self.confirmation = None;
         self.admin = admin::Administration::default();
         self.pbs = Default::default();
@@ -915,13 +966,11 @@ impl eframe::App for Desktop {
                 if self.page != Page::Administration { self.admin.dismiss(); }
                 if self.inventory.is_some() {
                     self.workspace(ui, frame);
+                } else if self.settings_open {
+                    egui::Frame::new().inner_margin(egui::Margin::symmetric(24,16)).show(ui, |ui| self.preferences(ui));
                 } else {
                     self.connection(ui);
                 }
-                self.preferences(ui);
-                self.finder_ui(ui);
-                self.management_ui(ui);
-                self.backup_server(ui);
             });
         self.power_dialog(ui.ctx());
         self.live_update(ui.ctx(), Instant::now());
@@ -931,6 +980,23 @@ impl eframe::App for Desktop {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn auxiliary_pages_are_mutually_exclusive_and_return_to_workspace() {
+        let mut app = Desktop::default();
+        app.enter_demo(false);
+        for page in [Auxiliary::Settings, Auxiliary::Search, Auxiliary::Overview, Auxiliary::GuestOperations, Auxiliary::BackupServer] {
+            app.open_auxiliary(page);
+            assert!(app.auxiliary_active());
+            assert_eq!([app.settings_open, app.finder, app.management.dashboard, app.management.tools, app.pbs_open].into_iter().filter(|open| *open).count(), 1);
+        }
+        app.navigate(Page::Hosts);
+        assert!(app.page == Page::Hosts);
+        assert!(!app.auxiliary_active());
+        app.open_auxiliary(Auxiliary::Settings);
+        app.close_auxiliary();
+        assert!(app.page == Page::Hosts);
+    }
 
     #[test]
     fn bundled_brand_icon_decodes() {

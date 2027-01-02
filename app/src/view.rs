@@ -307,3 +307,17 @@ pub(crate) fn navigation_action(ui: &mut Ui, label: &str, selected: bool) -> boo
         label, egui::FontId::proportional(13.5), color);
     response.on_hover_cursor(egui::CursorIcon::PointingHand).clicked()
 }
+
+/// Shared heading for full-page tools inside the main workspace.
+pub(crate) fn auxiliary_header(ui: &mut Ui, heading: &str) -> bool {
+    let mut back = false;
+    ui.horizontal_wrapped(|ui| {
+        title(ui, heading);
+        ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| {
+            back = ui.button(crate::tr("Back")).clicked();
+        });
+    });
+    ui.separator();
+    ui.add_space(8.0);
+    back
+}
